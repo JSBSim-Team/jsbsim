@@ -26,8 +26,14 @@ STATE = ['position/lat-geod-rad', 'position/long-gc-rad', 'position/h-sl-ft',
          'velocities/u-fps', 'velocities/v-fps', 'velocities/w-fps',
          'velocities/p-rad_sec', 'velocities/q-rad_sec', 'velocities/r-rad_sec']
 
+ADAMS_BASHFORTH2 = 3
 
 class TestThrusterReset(JSBSimTestCase):
+    def setUp(self, *args):
+        JSBSimTestCase.setUp(self, *args)
+        _fdm = self.create_fdm()
+        self._default_method = _fdm['simulation/integrator/rate/rotational']
+
     def run_steps(self, fdm, inputs, outputs, steps):
         trajectory = []
         for _ in range(steps):
@@ -38,8 +44,9 @@ class TestThrusterReset(JSBSimTestCase):
             trajectory.append([fdm[p] for p in outputs])
         return trajectory
 
-    def check_reset(self, aircraft, ic, inputs, thruster_props, steps):
+    def check_reset(self, aircraft, ic, inputs, thruster_props, steps, method):
         fdm = self.create_fdm()
+        fdm['simulation/integrator/rate/rotational'] = method
         fdm.load_model(aircraft)
         fdm.load_ic(ic, True)
         fdm.run_ic()
@@ -52,19 +59,20 @@ class TestThrusterReset(JSBSimTestCase):
             self.assertNotEqual(fdm[name], value)
 
         fdm.reset_to_initial_conditions(0)
+        fdm['simulation/integrator/rate/rotational'] = method
         at_reset = [fdm[p] for p in outputs]
         self.assertEqual(at_reset, initial)
         trajectory = self.run_steps(fdm, inputs, outputs, steps)
         for step, (state, ref_state) in enumerate(zip(trajectory, ref)):
-            self.assertEqual(state, ref_state, msg='step %d' % step)
+            self.assertEqual(state, ref_state, msg=f'step {step}')
         return at_reset
 
     def test_propeller(self):
         # Brushless DC motors: their engine model has no ResetToIC() of its own.
-        rpm_props = ['propulsion/engine[%d]/propeller-rpm' % i for i in range(4)]
+        rpm_props = [f'propulsion/engine[{i}]/propeller-rpm' for i in range(4)]
         at_reset = self.check_reset('F450', 'initGrnd',
                                     {'fcs/throttle-cmd-norm': 0.6}, rpm_props,
-                                    240)
+                                    240, self._default_method)
         self.assertEqual(at_reset[:4], [0.0]*4)
 
     def test_rotor(self):
@@ -73,7 +81,7 @@ class TestThrusterReset(JSBSimTestCase):
         self.check_reset('ah1s', 'reset00', {'fcs/rpm-governor-active-norm': 1.0},
                          ['propulsion/engine[0]/rotor-rpm',
                           'propulsion/engine[0]/engine-rpm',
-                          'propulsion/engine[1]/rotor-rpm'], 600)
+                          'propulsion/engine[1]/rotor-rpm'], 600, self._default_method)
 
     def test_constant_speed_propeller(self):
         # The piston engine already stops its propeller on reset, this checks
@@ -84,6 +92,14 @@ class TestThrusterReset(JSBSimTestCase):
                           'fcs/mixture-cmd-norm[0]': 1.0,
                           'fcs/throttle-cmd-norm[0]': 1.0,
                           'fcs/advance-cmd-norm[0]': 0.5},
-                         ['propulsion/engine[0]/blade-angle'], 600)
+                          ['propulsion/engine[0]/blade-angle'],
+                          600, self._default_method)
+        self.check_reset('c310', 'reset00',
+                         {'propulsion/magneto_cmd': 3,
+                          'propulsion/starter_cmd': 1,
+                          'fcs/mixture-cmd-norm[0]': 1.0,
+                          'fcs/throttle-cmd-norm[0]': 1.0,
+                          'fcs/advance-cmd-norm[0]': 0.5},
+                         ['propulsion/engine[0]/blade-angle'], 600, ADAMS_BASHFORTH2)
 
 RunTest(TestThrusterReset)
