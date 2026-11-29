@@ -1016,7 +1016,7 @@
         <independentVar lookup="row">aero/alpha-rad</independentVar>
         <independentVar lookup="column">fcs/elevator-pos-rad</independentVar>
         <tableData>
-                 -0.4360 -0.2180  0.0000  0.2180  0.4360
+                 -0.4189 -0.2094  0.0000  0.2094  0.4189
          -0.1750  0.2170  0.1740  0.1560  0.1810  0.2300
          -0.0870  0.0940  0.0550  0.0410  0.0620  0.1010
           0.0000  0.0810  0.0400  0.0210  0.0390  0.0760
@@ -1312,7 +1312,7 @@
         <independentVar lookup="row">aero/alpha-rad</independentVar>
         <independentVar lookup="column">fcs/elevator-pos-rad</independentVar>
         <tableData>
-                 -0.4360 -0.2180  0.0000  0.2180  0.4360
+                 -0.4189 -0.2094  0.0000  0.2094  0.4189
          -0.1750 -0.6590 -0.7090 -0.7540 -0.7920 -0.8250
          -0.0870 -0.1510 -0.1960 -0.2380 -0.2780 -0.3160
           0.0000  0.1830  0.1410  0.1000  0.0590  0.0170
@@ -1653,7 +1653,7 @@
         <independentVar lookup="row">aero/alpha-rad</independentVar>
         <independentVar lookup="column">fcs/elevator-pos-rad</independentVar>
         <tableData>
-                 -0.4360 -0.2180  0.0000  0.2180  0.4360
+                 -0.4189 -0.2094  0.0000  0.2094  0.4189
          -0.1750  0.2050  0.0810 -0.0460 -0.1740 -0.2590
          -0.0870  0.1680  0.0770 -0.0200 -0.1450 -0.2020
           0.0000  0.1860  0.1070 -0.0090 -0.1210 -0.1840
