@@ -208,12 +208,12 @@ public:
   virtual double GetWindNED(int idx) const {return vWindNED(idx);}
 
   /** Retrieves the direction that the wind is blowing towards.
-      The direction is defined as north=0 and increases clockwise.
+      The direction is defined as north=0 and increases clockwise looking down.
       The wind heading is returned in radians.*/
   virtual double GetWindPsi(void) const { return psiw; }
 
   /** Sets the direction that the wind is blowing towards.
-      The direction is defined as north=0 and increases clockwise to 2*pi
+      The direction is defined as north=0 and increases clockwise to 2*pi when looking down.
       (radians). The vertical component of wind is assumed to be zero - and is
       forcibly set to zero. This function sets the vWindNED vector components
       based on the supplied direction. The magnitude of the wind set in the
