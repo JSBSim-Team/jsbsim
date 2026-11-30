@@ -22,7 +22,8 @@
 import pandas as pd
 from JSBSim_utils import JSBSimTestCase, CreateFDM, ExecuteUntil, RunTest
 
-mol2lbs = 0.00013813 * 32.174049
+# Hydrogen 2.01588 g/mol (NIST) in slug/mol, computed as in FGGasCell.h
+mol2lbs = 2.01588 * 0.06852168 / 1000.0 * 32.174049
 
 
 class CheckMomentsUpdate(JSBSimTestCase):
