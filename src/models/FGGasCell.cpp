@@ -50,11 +50,6 @@ namespace JSBSim {
 /*%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 CLASS IMPLEMENTATION
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%*/
-/* Constants. */
-const double FGGasCell::R = 3.4071;              // [lbf ft/(mol Rankine)]
-const double FGGasCell::M_air = 0.0019186;       // [slug/mol]
-const double FGGasCell::M_hydrogen = 0.00013841; // [slug/mol]
-const double FGGasCell::M_helium = 0.00027409;   // [slug/mol]
 
 FGGasCell::FGGasCell(FGFDMExec* exec, Element* el, unsigned int num,
                      const struct Inputs& input)
@@ -173,22 +168,22 @@ FGGasCell::FGGasCell(FGFDMExec* exec, Element* el, unsigned int num,
   }
   if (Volume != 0.0) {
     // Calculate initial gas content.
-    Contents = Pressure * Volume / (R * Temperature);
+    Contents = Pressure * Volume / (FGAtmosphere::Rstar * Temperature);
 
     // Clip to max allowed value.
-    const double IdealPressure = Contents * R * Temperature / MaxVolume;
+    const double IdealPressure = Contents * FGAtmosphere::Rstar * Temperature / MaxVolume;
     if (IdealPressure > Pressure + MaxOverpressure) {
-      Contents = (Pressure + MaxOverpressure) * MaxVolume / (R * Temperature);
+      Contents = (Pressure + MaxOverpressure) * MaxVolume / (FGAtmosphere::Rstar * Temperature);
       Pressure = Pressure + MaxOverpressure;
     } else {
       Pressure = max(IdealPressure, Pressure);
     }
   } else {
     // Calculate initial gas content.
-    Contents = Pressure * MaxVolume / (R * Temperature);
+    Contents = Pressure * MaxVolume / (FGAtmosphere::Rstar * Temperature);
   }
 
-  Volume = Contents * R * Temperature / Pressure;
+  Volume = Contents * FGAtmosphere::Rstar * Temperature / Pressure;
   Mass = Contents * M_gas();
 
   // Bind relevant properties
@@ -289,7 +284,7 @@ void FGGasCell::Calculate(double dt)
     if (Contents > 0) {
       Temperature +=
         (dU * dt - Pressure * dVolumeIdeal - BallonetsHeatFlow) /
-        (Cv_gas() * Contents * R);
+        (Cv_gas() * Contents * FGAtmosphere::Rstar);
     } else {
       Temperature = AirTemperature;
     }
@@ -302,7 +297,7 @@ void FGGasCell::Calculate(double dt)
 
   //-- Pressure --
   const double IdealPressure =
-    Contents * R * Temperature / (MaxVolume - BallonetsVolume);
+    Contents * FGAtmosphere::Rstar * Temperature / (MaxVolume - BallonetsVolume);
   if (IdealPressure > AirPressure + MaxOverpressure) {
     Pressure = AirPressure + MaxOverpressure;
   } else {
@@ -318,16 +313,16 @@ void FGGasCell::Calculate(double dt)
     // Scale CellHeight by the ratio of current gas volume to maximum
     // volume so that as the cell deflates, the buoyancy-driven pressure
     // differential diminishes naturally toward zero.
-    const double GasVolume  = Contents * R * Temperature / Pressure;  // [ft^3]
+    const double GasVolume  = Contents * FGAtmosphere::Rstar * Temperature / Pressure;  // [ft^3]
     const double CellHeight = (2 * Zradius + Zwidth) *
       min(1.0, GasVolume / MaxVolume);                                // [ft]
-    const double GasDensity = M_gas() * Pressure / (R * Temperature);
+    const double GasDensity = M_gas() * Pressure / (FGAtmosphere::Rstar * Temperature);
     const double DeltaPressure = max(0.0,
       Pressure + CellHeight * g * (AirDensity - GasDensity) - AirPressure);
     const double VolumeValved =
       ValveOpen * ValveCoefficient * DeltaPressure * dt;
     Contents =
-      max(0.0, Contents - Pressure * VolumeValved / (R * Temperature));
+      max(0.0, Contents - Pressure * VolumeValved / (FGAtmosphere::Rstar * Temperature));
   }
 
   //-- Update ballonets. --
@@ -340,19 +335,19 @@ void FGGasCell::Calculate(double dt)
   }
 
   //-- Automatic safety valving. --
-  if (Contents * R * Temperature / (MaxVolume - BallonetsVolume) >
+  if (Contents * FGAtmosphere::Rstar * Temperature / (MaxVolume - BallonetsVolume) >
       AirPressure + MaxOverpressure) {
     // Gas is automatically valved. Valving capacity is assumed to be infinite.
     // FIXME: This could/should be replaced by damage to the gas cell envelope.
     Contents =
       (AirPressure + MaxOverpressure) *
-      (MaxVolume - BallonetsVolume) / (R * Temperature);
+      (MaxVolume - BallonetsVolume) / (FGAtmosphere::Rstar * Temperature);
   }
 
   //-- Volume --
-  Volume = Contents * R * Temperature / Pressure + BallonetsVolume;
+  Volume = Contents * FGAtmosphere::Rstar * Temperature / Pressure + BallonetsVolume;
   dVolumeIdeal =
-    Contents * R * (Temperature / Pressure - OldTemperature / OldPressure);
+    Contents * FGAtmosphere::Rstar * (Temperature / Pressure - OldTemperature / OldPressure);
 
   //-- Current buoyancy --
   // The buoyancy is computed using the atmospheres local density.
@@ -493,9 +488,6 @@ void FGGasCell::Debug(int from)
 /*%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 CLASS IMPLEMENTATION
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%*/
-const double FGBallonet::R = 3.4071;              // [lbs ft/(mol Rankine)]
-const double FGBallonet::M_air = 0.0019186;       // [slug/mol]
-const double FGBallonet::Cv_air = 5.0/2.0;        // [??]
 
 FGBallonet::FGBallonet(FGFDMExec* exec, Element* el, unsigned int num,
                        FGGasCell* parent, const struct FGGasCell::Inputs& input)
@@ -606,22 +598,22 @@ FGBallonet::FGBallonet(FGFDMExec* exec, Element* el, unsigned int num,
   }
   if (Volume != 0.0) {
     // Calculate initial air content.
-    Contents = Pressure * Volume / (R * Temperature);
+    Contents = Pressure * Volume / (FGAtmosphere::Rstar * Temperature);
 
     // Clip to max allowed value.
-    const double IdealPressure = Contents * R * Temperature / MaxVolume;
+    const double IdealPressure = Contents * FGAtmosphere::Rstar * Temperature / MaxVolume;
     if (IdealPressure > Pressure + MaxOverpressure) {
-      Contents = (Pressure + MaxOverpressure) * MaxVolume / (R * Temperature);
+      Contents = (Pressure + MaxOverpressure) * MaxVolume / (FGAtmosphere::Rstar * Temperature);
       Pressure = Pressure + MaxOverpressure;
     } else {
       Pressure = max(IdealPressure, Pressure);
     }
   } else {
     // Calculate initial air content.
-    Contents = Pressure * MaxVolume / (R * Temperature);
+    Contents = Pressure * MaxVolume / (FGAtmosphere::Rstar * Temperature);
   }
 
-  Volume = Contents * R * Temperature / Pressure;
+  Volume = Contents * FGAtmosphere::Rstar * Temperature / Pressure;
 
   // Bind relevant properties
   string property_name, base_property_name;
@@ -702,13 +694,13 @@ void FGBallonet::Calculate(double dt)
   // dt is already accounted for in dVolumeIdeal.
   if (Contents > 0) {
     Temperature +=
-      (dU * dt - Pressure * dVolumeIdeal) / (Cv_air * Contents * R);
+      (dU * dt - Pressure * dVolumeIdeal) / (FGAtmosphere::Cv_star * Contents);
   } else {
     Temperature = Parent->GetTemperature();
   }
 
   //-- Pressure --
-  const double IdealPressure = Contents * R * Temperature / MaxVolume;
+  const double IdealPressure = Contents * FGAtmosphere::Rstar * Temperature / MaxVolume;
   // The pressure is at least that of the parent gas cell.
   Pressure = max(IdealPressure, ParentPressure);
 
@@ -716,7 +708,7 @@ void FGBallonet::Calculate(double dt)
   if (BlowerInput) {
     const double AddedVolume = BlowerInput->GetValue() * dt;
     if (AddedVolume > 0.0) {
-      Contents += Pressure * AddedVolume / (R * Temperature);
+      Contents += Pressure * AddedVolume / (FGAtmosphere::Rstar * Temperature);
     }
   }
 
@@ -733,20 +725,20 @@ void FGBallonet::Calculate(double dt)
     // FIXME: Too small values of Contents sometimes leads to NaN.
     //        Currently the minimum is restricted to a safe value.
     Contents =
-      max(1.0, Contents - Pressure * VolumeValved / (R * Temperature));
+      max(1.0, Contents - Pressure * VolumeValved / (FGAtmosphere::Rstar * Temperature));
   }
 
   //-- Volume --
-  Volume = Contents * R * Temperature / Pressure;
+  Volume = Contents * FGAtmosphere::Rstar * Temperature / Pressure;
   dVolumeIdeal =
-    Contents * R * (Temperature / Pressure - OldTemperature / OldPressure);
+    Contents * FGAtmosphere::Rstar * (Temperature / Pressure - OldTemperature / OldPressure);
 
   // Compute the inertia of the ballonet.
   // Consider the ballonet as a shape of uniform density.
   // FIXME: If the ballonet isn't ellipsoid or cylindrical the inertia will
   //        be wrong.
   ballonetJ.InitMatrix();
-  const double mass = Contents * M_air;
+  const double mass = Contents * FGAtmosphere::Mair;
   double Ixx, Iyy, Izz;
   if ((Xradius != 0.0) && (Yradius != 0.0) && (Zradius != 0.0) &&
       (Xwidth  == 0.0) && (Ywidth  == 0.0) && (Zwidth  == 0.0)) {
