@@ -450,7 +450,6 @@ void FGFDMExec::LoadInputs(unsigned int idx)
     Atmosphere->in.LongitudeDeg    = Propagate->GetLongitudeDeg();
     break;
   case eWinds:
-    Winds->in.AltitudeASL      = Propagate->GetAltitudeASL();
     Winds->in.DistanceAGL      = Propagate->GetDistanceAGL();
     Winds->in.Tl2b             = Propagate->GetTl2b();
     Winds->in.Tw2b             = Auxiliary->GetTw2b();

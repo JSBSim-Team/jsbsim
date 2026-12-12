@@ -357,7 +357,6 @@ public:
     FGColumnVector3 vUVW;
     double wingspan;
     double DistanceAGL;
-    double AltitudeASL;
     double longitude;
     double latitude;
     double planetRadius;
