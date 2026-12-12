@@ -148,18 +148,18 @@ bool FGWinds::Run(bool Holding)
   if (FGModel::Run(Holding)) return true;
   if (Holding) return false;
 
-  Turbulence(in.DistanceAGL);
-  if (oneMinusCosineGust.gustProfile.Running) CosineGust();
-
-  vTotalWindNED = vWindNED + vGustNED + vCosineGust + vTurbulenceNED;
-
-   // psiw (Wind heading) is the direction the wind is blowing towards
-  if(vWindNED(eX) == 0 && vWindNED(eY) == 0)
+  // psiw (Wind heading) is the direction the wind is blowing towards
+  if (vWindNED(eX) == 0 && vWindNED(eY) == 0)
     psiw = 0.0;
   else {
     psiw = atan2(vWindNED(eY), vWindNED(eX));
     if (psiw < 0) psiw += 2 * M_PI;
   }
+
+  Turbulence(in.DistanceAGL);
+  if (oneMinusCosineGust.gustProfile.Running) CosineGust();
+
+  vTotalWindNED = vWindNED + vGustNED + vCosineGust + vTurbulenceNED;
 
   Debug(2);
   return false;
