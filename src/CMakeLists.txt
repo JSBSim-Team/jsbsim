@@ -86,6 +86,9 @@ if(WIN32)
   endforeach(OBJECT)
 elseif(UNIX)
   target_link_libraries(libJSBSim PUBLIC m)
+  if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
+    target_link_libraries(libJSBSim PUBLIC socket)
+  endif()
 endif(WIN32)
 
 set_target_properties(libJSBSim PROPERTIES
