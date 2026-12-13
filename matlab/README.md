@@ -696,7 +696,7 @@ cp -rn aircraft engine scripts systems build/src/
 cp matlab/ex737cruise_io.xml build/src/
 ```
 
-The `-n` option leaves already-staged folders in place.
+The `-n` option leaves already-staged folders in place. The I/O XML file is required: the S-function reads it to configure its Simulink input and output ports.
 
 ### Build the MEX file
 
