@@ -344,13 +344,7 @@ void FGPropagate::CalculateUVW(void)
   throw err;
 }
 
-// Over 300 random bodies, Newton took at most 7 iterations for a part turning
-// 1 rad and failed for some at 2.25 rad.
-constexpr double MaxTurnPerPartRad = 1.0;
 constexpr int MaxNewtonIterations = 20;
-// 1000 rad a step is 240000 rad/s at 240 Hz, beyond any rigid body: faster
-// rates are diverging.
-constexpr double MaxTurnPerStepRad = 1000.0;
 // Newton converges quadratically: a step this small leaves an error far below
 // double precision.
 constexpr double NewtonTolerance = 1E-12;
