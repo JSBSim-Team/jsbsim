@@ -88,11 +88,6 @@ ROLL CHANNEL
     </test>
   </switch>
 
-  <pure_gain name="fcs/roll-ap-aileron-command-normalizer">
-     <input>fcs/roll-ap-autoswitch</input>
-     <gain>-1</gain>
-  </pure_gain>
-
 </channel>
 
 <!-- Heading hold -->
@@ -101,7 +96,7 @@ ROLL CHANNEL
 
   <!-- The heading setpoint selector selects the heading
        command (setpoint), which can either be set directly, or
-       calculated by the specification of waypoint. If the 
+       calculated by the specification of waypoint. If the
        heading setpoint selector is 0, then the heading setpoint
        is used, if the selector is 1, then the heading calculated
        from the waypoint is used. -->
@@ -176,7 +171,7 @@ ROLL CHANNEL
       ap/heading_hold == 1
       gear/unit[2]/WOW == 0
     </test>
-    <test value="fcs/roll-ap-aileron-command-normalizer">
+    <test value="fcs/roll-ap-autoswitch">
       ap/attitude_hold == 1
       gear/unit[2]/WOW == 0
     </test>
