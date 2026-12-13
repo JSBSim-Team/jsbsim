@@ -246,8 +246,8 @@ public:
       @param idx the index of the moments component desired (1-based).
       @return The total moments applied on the body.
    */
-  double GetMoments(int idx) const { return in.Moment(idx) + vFrictionMoments(idx); }
-  FGColumnVector3 GetMoments(void) const { return in.Moment + vFrictionMoments; }
+  double GetMoments(int idx) const { return vMoments(idx); }
+  FGColumnVector3 GetMoments(void) const { return vMoments; }
 
   /** Retrieves the total forces applied on the body.
       Retrieves the total forces applied on the body. This does include the
@@ -369,6 +369,9 @@ private:
   FGColumnVector3 vBodyAccel;
   FGColumnVector3 vFrictionForces;
   FGColumnVector3 vFrictionMoments;
+  // The moment vPQRidot was computed from: in.Moment is reloaded even on the
+  // frames Run skips.
+  FGColumnVector3 vMoments;
 
   bool gravTorque;
 

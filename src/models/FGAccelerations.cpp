@@ -97,6 +97,7 @@ bool FGAccelerations::InitModel(void)
   vUVWidot.InitMatrix();
   vUVWdot.InitMatrix();
   vBodyAccel.InitMatrix();
+  vMoments.InitMatrix();
 
   return true;
 }
@@ -116,8 +117,8 @@ bool FGAccelerations::Run(bool Holding)
 
   if (!FDMExec->GetHoldDown())
     CalculateFrictionForces(in.DeltaT * rate);  // Update rate derivatives with friction forces
-  else
-    vFrictionMoments.InitMatrix();
+
+  vMoments = in.Moment + vFrictionMoments;
 
   Debug(2);
   return false;
@@ -219,7 +220,8 @@ void FGAccelerations::SetHoldDown(bool hd)
     vPQRidot = vPQRdot - in.vPQRi * (in.Ti2b * in.vOmegaPlanet);
     // FGPropagate::SetHoldDown leaves the body turning with the planet.
     const FGColumnVector3 vPQRiHeld = in.Ti2b * in.vOmegaPlanet;
-    in.Moment = in.J * vPQRidot + vPQRiHeld * (in.J * vPQRiHeld);
+    vMoments = in.J * vPQRidot + vPQRiHeld * (in.J * vPQRiHeld);
+    vFrictionForces.InitMatrix();
     vFrictionMoments.InitMatrix();
   }
 }

@@ -143,13 +143,20 @@ class TestTumblingBody(JSBSimTestCase):
                                delta=SPIN_UP_DELTA_RAD_S)
 
     def test_hold_down_holds_the_rates(self):
-        # From the first held step on, neither the roll moment nor the
-        # gyroscopic moment of the tilted brick's tumble may turn it.
+        # From the first held step on, and across a pause, neither the roll
+        # moment nor the gyroscopic moment of the tilted brick's tumble may turn
+        # it.
         fdm = self.start('tilted_brick', (0.0, 0.0, 0.0), ROLL_MOMENT_LBSFT)
         for _ in range(round(SECONDS/DT)):
             fdm.run()
         fdm['forces/hold-down'] = 1
         held = [fdm[p] for p in BODY_RATES]
+        for _ in range(round(SECONDS/DT)):
+            fdm.run()
+        # A paused frame reloads the inputs of FGAccelerations without running it.
+        fdm.hold()
+        fdm.run()
+        fdm.resume()
         for _ in range(round(SECONDS/DT)):
             fdm.run()
         for prop, rate in zip(BODY_RATES, held):
