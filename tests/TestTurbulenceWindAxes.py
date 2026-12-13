@@ -32,7 +32,7 @@ class TestTurbulenceWindAxes(JSBSimTestCase):
     WIND_FPS = 33  # chosen: as TestTurbulenceHeight
     H_AGL_FT = 500  # chosen: in the low altitude model, where u_g follows the mean wind
     SEED = 7  # chosen: the seed of JSBSim issue #1564
-    # Chosen: a second at the default 120 Hz. The first step counts: the wind heading is taken before the turbulence.
+    # Chosen: 1 second at the default 120 Hz. Regression test: check that the wind is initialized prior to the turbulence computation.
     STEPS = 120
     OBLIQUE_TOWARD_DEG = (45, 225)  # chosen: along and across swap at 45 degrees off an axis
     EAST_DEG = 90
@@ -66,10 +66,11 @@ class TestTurbulenceWindAxes(JSBSimTestCase):
         fdm = self.create_fdm()
         fdm.load_model('ball')
         fdm['ic/h-agl-ft'] = self.H_AGL_FT
-        # The body turns with the wind, so its turbulent rates must not change either.
+        # The body aligns with the wind, so its turbulent rates must much too.
         fdm['ic/psi-true-deg'] = toward_deg
         fdm.run_ic()
-        # Held still: a drift with the wind turns the Earth's rotation into another airspeed for the filters.
+        # Held still: the Earth's rotation pushes a falling ball east, which changes the airspeed the filters
+        # see by a different amount for each wind heading.
         fdm['forces/hold-down'] = 1
 
         fdm['atmosphere/randomseed'] = self.SEED
