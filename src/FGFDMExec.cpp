@@ -438,7 +438,7 @@ void FGFDMExec::LoadInputs(unsigned int idx)
     Propagate->in.vPQRidot     = Accelerations->GetPQRidot();
     Propagate->in.vUVWidot     = Accelerations->GetUVWidot();
     Propagate->in.J            = MassBalance->GetJ();
-    Propagate->in.Jinv         = MassBalance->GetJinv();
+    Propagate->in.Moment       = Accelerations->GetMoments();
     Propagate->in.DeltaT       = dT;
     break;
   case eInput:
