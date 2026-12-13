@@ -21,6 +21,7 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestCosineGust
                  TestTurbulenceGustStop
                  TestTurbulenceTustin
+                 TestTurbulenceWindAxes
                  TestScriptOutput
                  CheckSimTimeReset
                  TestHoldDown
