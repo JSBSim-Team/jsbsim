@@ -66,7 +66,7 @@ class TestTurbulenceWindAxes(JSBSimTestCase):
         fdm = self.create_fdm()
         fdm.load_model('ball')
         fdm['ic/h-agl-ft'] = self.H_AGL_FT
-        # The body aligns with the wind, so its turbulent rates must much too.
+        # The body aligns with the wind, so its turbulent rates must match too.
         fdm['ic/psi-true-deg'] = toward_deg
         fdm.run_ic()
         # Held still: the Earth's rotation pushes a falling ball east, which changes the airspeed the filters
