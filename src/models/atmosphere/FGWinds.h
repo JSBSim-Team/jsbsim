@@ -325,8 +325,8 @@ public:
   };
 
   // 1 - Cosine gust setters
-  /// Initiates the execution of the gust.
-  virtual void StartGust(bool running) {oneMinusCosineGust.gustProfile.Running = running;}
+  /// Start a gust or cancel it and clear its contribution to the wind.
+  virtual void StartGust(bool running);
   ///Specifies the duration of the startup portion of the gust.
   virtual void StartupGustDuration(double dur) {oneMinusCosineGust.gustProfile.startupDuration = dur;}
   ///Specifies the length of time that the gust is at a steady, full strength.

@@ -370,6 +370,9 @@ private:
   FGColumnVector3 vFrictionForces;
   FGColumnVector3 vFrictionMoments;
 
+  // Reuse the contact solver workspace across steps on the ground.
+  std::vector<double> frictionMatrix, frictionRHS;
+
   bool gravTorque;
 
   void CalculatePQRdot(void);

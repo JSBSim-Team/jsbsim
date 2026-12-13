@@ -240,8 +240,10 @@ void FGAccelerations::CalculateFrictionForces(double dt)
   // If no gears are in contact with the ground then return
   if (!n) return;
 
-  vector<double> a(n*n); // Will contain Jac*M^-1*Jac^T
-  vector<double> rhs(n);
+  auto& a = frictionMatrix; // Will contain Jac*M^-1*Jac^T
+  auto& rhs = frictionRHS;
+  a.resize(n*n);
+  rhs.resize(n);
 
   // Assemble the linear system of equations
   for (unsigned int i=0; i < n; i++) {

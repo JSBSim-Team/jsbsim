@@ -127,10 +127,7 @@ bool FGWinds::InitModel(void)
   vGustNED.InitMatrix();
   vTurbulenceNED.InitMatrix();
   vTurbPQR.InitMatrix();
-  vCosineGust.InitMatrix();
-
-  oneMinusCosineGust.gustProfile.Running = false;
-  oneMinusCosineGust.gustProfile.elapsedTime = 0.0;
+  StartGust(false);
 
   xi_u_km1 = nu_u_km1 = 0;
   xi_v_km1 = xi_v_km2 = nu_v_km1 = nu_v_km2 = 0;
@@ -274,6 +271,10 @@ void FGWinds::Turbulence(double h)
       return;
     }
 
+    // RunIC and suspended integration evaluate the models with dt = 0.
+    // Keep the filter history and random sequence intact until time advances.
+    if (in.totalDeltaT == 0.0) return;
+
     // Turbulence model according to MIL-F-8785C (Flying Qualities of Piloted Aircraft)
     double b_w = in.wingspan, L_u, L_w, sig_u, sig_w;
 
@@ -399,9 +400,24 @@ void FGWinds::Turbulence(double h)
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+void FGWinds::StartGust(bool running)
+{
+  auto& profile = oneMinusCosineGust.gustProfile;
+  profile.Running = running;
+  if (!running) {
+    profile.elapsedTime = 0.0;
+    oneMinusCosineGust.vWindTransformed.InitMatrix();
+    vCosineGust.InitMatrix();
+  }
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 double FGWinds::CosineGustProfile(double startDuration, double steadyDuration, double endDuration, double elapsedTime)
 {
   double factor = 0.0;
+  if (elapsedTime == 0.0 && startDuration == 0.0) return 1.0;
+
   if (elapsedTime >= 0 && elapsedTime <= startDuration) {
     factor = (1.0 - cos(M_PI*elapsedTime/startDuration))/2.0;
   } else if (elapsedTime > startDuration && (elapsedTime <= (startDuration + steadyDuration))) {
@@ -449,12 +465,8 @@ void FGWinds::CosineGust()
 
   profile.elapsedTime += in.totalDeltaT;
 
-  if (profile.elapsedTime > (profile.startupDuration + profile.steadyDuration + profile.endDuration)) {
-    profile.Running = false;
-    profile.elapsedTime = 0.0;
-    oneMinusCosineGust.vWindTransformed.InitMatrix();
-    vCosineGust.InitMatrix(0);
-  }
+  if (profile.elapsedTime > (profile.startupDuration + profile.steadyDuration + profile.endDuration))
+    StartGust(false);
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

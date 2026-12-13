@@ -390,25 +390,27 @@ const FGColumnVector3& FGLGear::GetBodyForces(void)
       // Prepare the Jacobians and the Lagrange multipliers for later friction
       // forces calculations.
       ComputeJacobian(vWhlContactVec);
-    } else { // Gear is NOT compressed
-      compressLength = 0.0;
-      compressSpeed = 0.0;
-      WheelSlip = 0.0;
-      StrutForce = 0.0;
-      vWhlDisplVec.InitMatrix();
-
-      LMultiplier[ftRoll].value = 0.0;
-      LMultiplier[ftSide].value = 0.0;
-      LMultiplier[ftDynamic].value = 0.0;
-
-      // Return to neutral position between 1.0 and 0.8 gear pos.
+    } else {
+      // Only adjust steering while the gear is down and unloaded.
       SteerAngle *= max(gearPos-0.8, 0.0)/0.2;
-
-      ResetReporting();
     }
+  } else {
+    // A retracting wheel can leave contact before it clears the ground.
+    WOW = false;
   }
 
   if (!WOW) {
+    compressLength = 0.0;
+    compressSpeed = 0.0;
+    WheelSlip = 0.0;
+    StrutForce = 0.0;
+
+    LMultiplier[ftRoll].value = 0.0;
+    LMultiplier[ftSide].value = 0.0;
+    LMultiplier[ftDynamic].value = 0.0;
+
+    ResetReporting();
+
     // Let wheel spin down slowly
     vWhlVelVec(eX) -= 13.0 * in.TotalDeltaT;
     if (vWhlVelVec(eX) < 0.0) vWhlVelVec(eX) = 0.0;
