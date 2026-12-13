@@ -47,6 +47,10 @@ INCLUDES
   #undef ERROR
 #else
   #include <netdb.h>
+  #ifdef __QNX__
+    #include <sys/socket.h>
+    #include <netinet/in.h>
+  #endif
 #endif
 
 /*%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
