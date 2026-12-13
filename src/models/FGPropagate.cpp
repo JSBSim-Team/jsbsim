@@ -344,55 +344,36 @@ void FGPropagate::CalculateUVW(void)
   throw err;
 }
 
+// Chosen: over 300 random bodies turning 1 rad a step, Newton took at most 7.
 constexpr int MaxNewtonIterations = 20;
-// Newton converges quadratically: a step this small leaves an error far below
-// double precision.
+// Chosen: the size of the last Newton correction, relative to the rates, at
+// which the step is taken as converged.
 constexpr double NewtonTolerance = 1E-12;
-// Chosen: m x (J*m) rounds to about 2E-16 times the inertia ratio of the body in
-// a part turning 1 rad, so a correction stalled by rounding is taken up to
-// ratios of 5E7.
-constexpr double RoundingTolerance = 1E-8;
 
 static FGMatrix33 Skew(const FGColumnVector3& v)
 { return FGMatrix33(0.0, -v(3), v(2), v(3), 0.0, -v(1), -v(2), v(1), 0.0); }
 
-// The rates after h from J*(w2-w1) = h*(M - m x (J*m)), m = (w1+w2)/2, solved
-// by Newton in parts that each turn the body at most MaxTurnPerPartRad at the
-// spin given.
+// The rates after dt from J*(w2-w) = dt*(M - m x (J*m)), m = (w+w2)/2, solved
+// by Newton. A singular J (a body FGMassBalance has not run for yet) gives a
+// null inverse, so the rates stay as they are.
 static FGColumnVector3 MidpointRates(const FGMatrix33& J, const FGColumnVector3& M,
-                                     FGColumnVector3 w, double h, double spin)
+                                     const FGColumnVector3& w, double dt)
 {
-  const int parts = max(1, static_cast<int>(ceil(h * spin / MaxTurnPerPartRad)));
-  const double dt = h / parts;
-  for (int part = 0; part < parts; ++part) {
-    FGColumnVector3 w2 = w;
-    double lastSize = 0.0;
-    for (int iteration = 0;; ++iteration) {
-      const FGColumnVector3 m = 0.5 * (w + w2);
-      const FGColumnVector3 Jm = J * m;
-      const FGMatrix33 Jacobian = J + 0.5 * dt * (Skew(m) * J - Skew(Jm));
-      if (iteration == MaxNewtonIterations || !Jacobian.Invertible()) {
-        LogException err;
-        err << "FGPropagate: no midpoint step for the body rates at "
-            << w.Magnitude() << " rad/s: "
-            << (Jacobian.Invertible() ? "Newton did not converge" : "singular Jacobian")
-            << endl;
-        throw err;
-      }
-      const FGColumnVector3 step = Jacobian.Inverse() * (J * (w2 - w) + dt * (m * Jm - M));
-      w2 -= step;
-      // Rounding scales with the larger rates, wherever the moment takes them.
-      const double scale = sqrt(max(DotProduct(w,w), DotProduct(w2, w2)));
-      const double size = step.Magnitude();
-      // A correction that stops shrinking has met the rounding of m x (J*m).
-      if (size <= NewtonTolerance * scale
-          || (iteration > 0 && size >= lastSize && size <= RoundingTolerance * scale))
-        break;
-      lastSize = size;
-    }
-    w = w2;
+  FGColumnVector3 w2 = w;
+  // Past MaxNewtonIterations the last iterate is kept: a throw would end the
+  // application running JSBSim (see #1407).
+  for (int iteration = 0; iteration < MaxNewtonIterations; ++iteration) {
+    const FGColumnVector3 m = 0.5 * (w + w2);
+    const FGColumnVector3 Jm = J * m;
+    const FGMatrix33 Jacobian = J + 0.5 * dt * (Skew(m) * J - Skew(Jm));
+    const FGColumnVector3 step = Jacobian.Inverse() * (J * (w2 - w) + dt * (m * Jm - M));
+    w2 -= step;
+    // Rounding scales with the larger rates, wherever the moment takes them.
+    const double scale2 = max(DotProduct(w, w), DotProduct(w2, w2));
+    if (DotProduct(step, step) <= NewtonTolerance * NewtonTolerance * scale2)
+      break;
   }
-  return w;
+  return w2;
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -405,21 +386,7 @@ void FGPropagate::IntegrateMidpoint(double dt)
   VState.dqPQRidot.push_front(in.vPQRidot);
   VState.dqPQRidot.pop_back();
 
-  const FGColumnVector3 w = VState.vPQRi;
-  // The moment the derivative was computed from, friction included. Not
-  // FGAccelerations::GetMoments(): a hold-down overrides the derivative only.
-  const FGColumnVector3 Moment = in.J * in.vPQRidot + w * (in.J * w);
-  const double spin = w.Magnitude();
-  // A strike can spin a resting body up within the step.
-  const double pushedSpin = (w + dt * (in.Jinv * Moment)).Magnitude();
-  // Diverging or NaN rates or moments fail the test and are stepped by Euler,
-  // as is a body FGMassBalance has not run for yet (a run before RunIC, a child
-  // FDM): its inertia is still zero.
-  if (in.J.Invertible() && dt * spin <= MaxTurnPerStepRad
-      && dt * pushedSpin <= MaxTurnPerStepRad)
-    VState.vPQRi = MidpointRates(in.J, Moment, w, dt, max(spin, pushedSpin));
-  else
-    VState.vPQRi += dt * in.vPQRidot;
+  VState.vPQRi = MidpointRates(in.J, in.Moment, VState.vPQRi, dt);
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

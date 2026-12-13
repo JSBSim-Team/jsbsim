@@ -53,8 +53,14 @@ ROLL_MOMENT_LBSFT = 0.01
 # Chosen: far above the 3E-12 rad/s measured off after SECONDS, far below the
 # 53 rad/s a missing moment would leave.
 SPIN_UP_DELTA_RAD_S = 1E-6
+# Chosen: above the 1.4E-6 rad/s of the first held step, which
+# FGAccelerations::SetHoldDown derives from the rates before the hold, far below
+# the 0.027 rad/s a moment taken from those rates adds.
+HELD_DELTA_RAD_S = 1E-5
 INERTIAL_RATES = ('velocities/pi-rad_sec', 'velocities/qi-rad_sec',
                   'velocities/ri-rad_sec')
+BODY_RATES = ('velocities/p-rad_sec', 'velocities/q-rad_sec',
+              'velocities/r-rad_sec')
 
 
 class TestTumblingBody(JSBSimTestCase):
@@ -135,6 +141,20 @@ class TestTumblingBody(JSBSimTestCase):
         spin_up = ROLL_MOMENT_LBSFT*steps*DT/fdm['inertia/ixx-slugs_ft2']
         self.assertAlmostEqual(fdm['velocities/pi-rad_sec'] - roll_rate, spin_up,
                                delta=SPIN_UP_DELTA_RAD_S)
+
+    def test_hold_down_holds_the_rates(self):
+        # From the first held step on, neither the roll moment nor the
+        # gyroscopic moment of the tilted brick's tumble may turn it.
+        fdm = self.start('tilted_brick', (0.0, 0.0, 0.0), ROLL_MOMENT_LBSFT)
+        for _ in range(round(SECONDS/DT)):
+            fdm.run()
+        fdm['forces/hold-down'] = 1
+        held = [fdm[p] for p in BODY_RATES]
+        for _ in range(round(SECONDS/DT)):
+            fdm.run()
+        for prop, rate in zip(BODY_RATES, held):
+            with self.subTest(rate=prop):
+                self.assertAlmostEqual(fdm[prop], rate, delta=HELD_DELTA_RAD_S)
 
     def test_steps_like_euler_before_run_ic(self):
         # Before RunIC FGMassBalance has not run: the inertia is still zero.
