@@ -382,7 +382,7 @@ static FGColumnVector3 MidpointRates(const FGMatrix33& J, const FGColumnVector3&
       const FGColumnVector3 step = Jacobian.Inverse() * (J * (w2 - w) + dt * (m * Jm - M));
       w2 -= step;
       // Rounding scales with the larger rates, wherever the moment takes them.
-      const double scale = max(w.Magnitude(), w2.Magnitude());
+      const double scale = sqrt(max(DotProduct(w,w), DotProduct(w2, w2)));
       const double size = step.Magnitude();
       // A correction that stops shrinking has met the rounding of m x (J*m).
       if (size <= NewtonTolerance * scale
