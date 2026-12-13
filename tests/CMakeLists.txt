@@ -26,6 +26,7 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestHoldDown
                  CheckTrim
                  TestChannelRate
+                 TestC310WingLeveler
                  TestWaypoint
                  TestSuspend
                  TestLGearSteer
