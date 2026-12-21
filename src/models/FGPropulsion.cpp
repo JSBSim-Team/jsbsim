@@ -751,19 +751,13 @@ void FGPropulsion::SetActiveEngine(int engine)
 
 double FGPropulsion::Transfer(int source, int target, double amount)
 {
- double shortage, overage;
+  if (source != -1) {
+    double initial_contents = Tanks[source]->GetContents();
+    double remaining_contents = Tanks[source]->Drain(amount);
+    amount = initial_contents - remaining_contents;
+  }
 
-  if (source == -1) {
-     shortage = 0.0;
-  } else {
-     shortage = Tanks[source]->Drain(amount);
-  }
-  if (target == -1) {
-     overage = 0.0;
-  } else {
-     overage = Tanks[target]->Fill(amount - shortage);
-  }
-  return overage;
+  return (target == -1) ? 0.0 :  Tanks[target]->Fill(amount);
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
