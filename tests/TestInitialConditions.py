@@ -347,7 +347,7 @@ class TestInitialConditions(JSBSimTestCase):
     def PhiOrPsiAndGimbalLock(self, var, vars):
         # Look out for quaternion singularity/gimbal-lock when ic/theta == 90
         # and avoid checking psi and phi in this case
-        if ((var['tag'] == 'psi' or var['tag'] == 'phi') and 
+        if ((var['tag'] == 'psi' or var['tag'] == 'phi') and
             [x for x in vars if x['tag'] == 'theta' and abs(x['value'] - 90.0) <= 1E-8]):
             return True
         return False
@@ -439,5 +439,72 @@ class TestInitialConditions(JSBSimTestCase):
         self.assertAlmostEqual(fdm['ic/p-rad_sec'], p)
         self.assertAlmostEqual(fdm['ic/q-rad_sec'], q)
         self.assertAlmostEqual(fdm['ic/r-rad_sec'], r)
+
+    # Regression test for issue #1571: IC and simulation must agree on
+    # airspeed, ground speed, aero angles, and wind components after run_ic().
+    def testWindInitialization(self):
+        def check_consistency(fdm):
+            self.assertAlmostEqual(fdm['ic/vt-fps'], fdm['velocities/vt-fps'])
+            self.assertAlmostEqual(fdm['ic/vc-kts'], fdm['velocities/vc-kts'])
+            self.assertAlmostEqual(fdm['ic/mach'], fdm['velocities/mach'])
+            self.assertAlmostEqual(fdm['ic/vg-fps'], fdm['velocities/vg-fps'])
+            self.assertAlmostEqual(math.cos(fdm['ic/alpha-rad']), math.cos(fdm['aero/alpha-rad']))
+            self.assertAlmostEqual(math.sin(fdm['ic/alpha-rad']), math.sin(fdm['aero/alpha-rad']))
+            self.assertAlmostEqual(fdm['ic/beta-deg'], fdm['aero/beta-deg'])
+            self.assertAlmostEqual(fdm['ic/vw-north-fps'],
+                                   fdm['atmosphere/total-wind-north-fps'])
+            self.assertAlmostEqual(fdm['ic/vw-east-fps'],
+                                   fdm['atmosphere/total-wind-east-fps'])
+            self.assertAlmostEqual(fdm['ic/vw-down-fps'],
+                                   fdm['atmosphere/total-wind-down-fps'])
+            self.assertAlmostEqual(fdm['velocities/u-aero-fps'],
+                                   fdm['velocities/u-fps'] - fdm['ic/vw-bx-fps'])
+            self.assertAlmostEqual(fdm['velocities/v-aero-fps'],
+                                   fdm['velocities/v-fps'] - fdm['ic/vw-by-fps'])
+            self.assertAlmostEqual(fdm['velocities/w-aero-fps'],
+                                   fdm['velocities/w-fps'] - fdm['ic/vw-bz-fps'])
+
+        # 1. Default minisgs reset00.xml (vwind=20 ft/s, winddir=120 deg)
+        fdm = self.create_fdm()
+        fdm.load_model('minisgs')
+        fdm.load_ic('reset00.xml', True)
+        fdm.run_ic()
+        check_consistency(fdm)
+        self.assertAlmostEqual(fdm['ic/vt-fps'], 20.0)
+        self.assertAlmostEqual(fdm['ic/vg-fps'], 0.0)
+        self.delete_fdm()
+
+        # 2. Issue #1571 case 1: wind set before true airspeed
+        fdm = self.create_fdm()
+        fdm.load_model('minisgs')
+        fdm['ic/h-sl-ft'] = 3000.0
+        fdm['ic/psi-true-deg'] = 0.0
+        fdm['ic/vw-mag-fps'] = 20.0
+        fdm['ic/vw-dir-deg'] = 180.0
+        fdm['ic/vt-kts'] = 100.0
+        fdm.run_ic()
+        check_consistency(fdm)
+        self.assertAlmostEqual(fdm['ic/vt-kts'], 100.0)
+        self.assertAlmostEqual(fdm['ic/vg-kts'], 100.0 - 20.0 / ktstofps)
+        self.delete_fdm()
+
+        # 3. Issue #1571 case 2: ground speed and <hwind> from XML
+        ic_path = 'IC_hwind.xml'
+        with open(ic_path, 'w') as f:
+            f.write("""<?xml version="1.0"?>
+<initialize name="IC_hwind">
+  <altitudeMSL unit="FT">3000.0</altitudeMSL>
+  <psi unit="DEG">90.0</psi>
+  <vground unit="KTS">120.0</vground>
+  <hwind unit="KTS">30.0</hwind>
+</initialize>
+""")
+        fdm = self.create_fdm()
+        fdm.load_model('minisgs')
+        fdm.load_ic(ic_path, False)
+        fdm.run_ic()
+        check_consistency(fdm)
+        self.assertAlmostEqual(fdm['ic/vt-kts'], 150.0)
+        self.assertAlmostEqual(fdm['ic/vg-kts'], 120.0)
 
 RunTest(TestInitialConditions)

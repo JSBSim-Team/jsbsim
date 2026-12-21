@@ -361,6 +361,11 @@ public:
     TS_ASSERT_DELTA(ic.GetWindMagFpsIC(), sqrt(5.0), epsilon);
     TS_ASSERT_DELTA(ic.GetWindDirDegIC(), atan2(2.0, 1.0)*180./M_PI, epsilon);
 
+    ic.SetPsiDegIC(90.0);
+    TS_ASSERT_DELTA(ic.GetWindUFpsIC(), 2.0, epsilon);
+    TS_ASSERT_DELTA(ic.GetWindVFpsIC(), -1.0, epsilon);
+    TS_ASSERT_DELTA(ic.GetWindWFpsIC(), 3.0, epsilon);
+
     double mag = ic.GetWindMagFpsIC();
     ic.SetWindDirDegIC(30.);
     TS_ASSERT_DELTA(ic.GetWindNFpsIC(), 0.5*mag*sqrt(3.0), epsilon);
@@ -376,5 +381,29 @@ public:
     TS_ASSERT_DELTA(ic.GetWindNFpsIC(), 3.5 * sqrt(3.0), epsilon);
     TS_ASSERT_DELTA(ic.GetWindEFpsIC(), 3.5, epsilon);
     TS_ASSERT_DELTA(ic.GetWindDFpsIC(), 3.0, epsilon);
+  }
+
+  void testWindThenVtrue() {
+    FGFDMExec fdmex;
+    FGInitialCondition ic(&fdmex);
+
+    ic.SetPsiDegIC(0.0);
+    ic.SetWindNEDFpsIC(-20.0, 0.0, 0.0);
+    ic.SetVtrueKtsIC(100.0);
+
+    TS_ASSERT_DELTA(ic.GetVtrueKtsIC(), 100.0, epsilon);
+    TS_ASSERT_DELTA(ic.GetVgroundKtsIC(), 100 - 20.0 / ktstofps, epsilon);
+  }
+
+  void testVgroundThenWind() {
+    FGFDMExec fdmex;
+    FGInitialCondition ic(&fdmex);
+
+    ic.SetPsiDegIC(90.0);
+    ic.SetVgroundKtsIC(120.0);
+    ic.SetHeadWindKtsIC(30.0);
+
+    TS_ASSERT_DELTA(ic.GetVtrueKtsIC(), 150.0, epsilon);
+    TS_ASSERT_DELTA(ic.GetVgroundKtsIC(), 120.0, epsilon);
   }
 };
