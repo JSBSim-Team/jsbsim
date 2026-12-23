@@ -154,5 +154,57 @@ class TestGndReactions(JSBSimTestCase):
         self.assertAlmostEqual(My_total/My, 0.0, delta=1E-6)
         self.assertAlmostEqual(Mz_total/Mz, 0.0, delta=1E-6)
 
+    def test_maximum_force_default(self):
+        # With the default maximum force (DBL_MAX) the struts must support
+        # the full weight, i.e. the clamp must not be active.
+        fdm = self.create_fdm()
+        fdm.set_aircraft_path(self.sandbox.path_to_jsbsim_file('tests'))
+        fdm.load_model('tripod', False)
+
+        fdm['ic/h-sl-ft'] = 0.1
+        # Let's go to the North pole to get rid of the centrifugal and Coriolis
+        # accelerations.
+        fdm['ic/lat-gc-deg'] = 90.0
+
+        fdm.run_ic()
+        fdm.do_trim(2)
+
+        k = 10000.0 # Contact stiffness
+        n = 3 # Number of contacts
+        weight = fdm['forces/fbz-weight-lbs']
+
+        self.assertAlmostEqual(fdm['forces/fbz-gear-lbs']/weight, -1.0, delta=1E-6)
+        self.assertAlmostEqual(n*k*fdm['contact/unit[0]/compression-ft']/weight,
+                               1.0, delta=1E-6)
+
+    def test_maximum_force_limit(self):
+        # Each spring/damper strut force (negative by convention) must be
+        # limited in magnitude by ground/maximum-force-lbs. With a limit of
+        # 100 lbs per strut the tripod (3 struts, weight ~3000 lbs) cannot be
+        # supported anymore and sinks below the ground.
+        fdm = self.create_fdm()
+        fdm.set_aircraft_path(self.sandbox.path_to_jsbsim_file('tests'))
+        fdm.load_model('tripod', False)
+
+        fdm['ic/h-sl-ft'] = 0.1
+        fdm['ic/lat-gc-deg'] = 90.0
+        fdm['ground/maximum-force-lbs'] = 100.0
+
+        fdm.run_ic()
+        while fdm.run():
+            if fdm.get_sim_time() > 0.5:
+                break
+
+        # The total gear force is limited to 3 struts * 100 lbs.
+        self.assertAlmostEqual(fdm['forces/fbz-gear-lbs'], -300.0, delta=1.0)
+        # The compression of each strut is limited accordingly:
+        # 100 lbs / 10000 lbs/ft = 0.01 ft.
+        for i in range(3):
+            self.assertAlmostEqual(
+                fdm['contact/unit[{}]/compression-ft'.format(i)],
+                0.01, delta=1E-6)
+        # The aircraft is no longer supported and sinks below the ground.
+        self.assertLess(fdm['position/h-agl-ft'], 0.0)
+
 
 RunTest(TestGndReactions)

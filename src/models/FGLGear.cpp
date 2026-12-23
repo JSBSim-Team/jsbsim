@@ -646,9 +646,10 @@ void FGLGear::ComputeVerticalStrutForce()
     }
 
     StrutForce = min(springForce + dampForce, (double)0.0);
-    if (StrutForce > maximumForce) {
-      StrutForce = maximumForce;
-      compressLength = -StrutForce / kSpring;
+    if (StrutForce < -maximumForce) {
+      StrutForce = -maximumForce;
+      if (kSpring != 0.0)
+        compressLength = -StrutForce / kSpring;
     }
   }
 
