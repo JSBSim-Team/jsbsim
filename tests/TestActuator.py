@@ -26,6 +26,7 @@
 #    execution of the script c1724.xml when <rate_limit> is read from a
 #    property.
 # 3. The actuator output value is correctly driven by rate_limit.
+# 4. The actuator is marked saturated when it reaches a clip limit of zero.
 
 import os, time, math
 import xml.etree.ElementTree as et
@@ -538,6 +539,35 @@ class TestActuator(JSBSimTestCase):
                                    (t0-t)*rate_limit)
             fdm.run()
             t = fdm['simulation/sim-time-sec']
+
+    # Regression test for the bug reported in issue #1574.
+    def test_saturated_at_zero_clip_limit(self):
+        tree, _, actuator_element = self.prepare_actuator()
+        self.saturated_prop = actuator_element.attrib['name']+"/saturated"
+        self.output_prop = actuator_element.find('output').text
+        clipto = actuator_element.find('clipto')
+        clipmin = clipto.find('min')
+        clipmax = clipto.find('max')
+        initial_clipmin = clipmin.text
+        initial_clipmax = clipmax.text
+        output_file = os.path.join('aircraft', self.aircraft_name,
+                                   self.aircraft_name+'.xml')
+
+        for limit, input_value in (('min', -1.0), ('max', 1.0)):
+            with self.subTest(limit=limit):
+                clipmin.text = '0.0' if limit == 'min' else initial_clipmin
+                clipmax.text = initial_clipmax if limit == 'min' else '0.0'
+                tree.write(output_file)
+
+                fdm = self.create_fdm()
+                fdm.set_aircraft_path('aircraft')
+                fdm.load_script(self.script_path)
+                fdm.run_ic()
+                fdm[self.input_prop] = input_value
+                fdm.run()
+
+                self.assertAlmostEqual(fdm[self.output_prop], 0.0)
+                self.assertTrue(fdm[self.saturated_prop])
 
     # Regression test for the bug reported in issue #200
     # JSBSim crashes when "fail hardover" is set while no <clipto> element is
