@@ -206,7 +206,7 @@ void FGInitialCondition::calcAeroAngles(const FGColumnVector3& _vt_NED)
   calpha = cbeta = 1.0;
   salpha = sbeta = 0.0;
 
-  if( wa != 0 )
+  if( uwa != 0 )
     alpha = atan2( wa, ua );
 
   // alpha cannot be constrained without updating other informations like the
@@ -215,7 +215,7 @@ void FGInitialCondition::calcAeroAngles(const FGColumnVector3& _vt_NED)
   /*alpha = Constrain(fdmex->GetAerodynamics()->GetAlphaCLMin(), alpha,
                     fdmex->GetAerodynamics()->GetAlphaCLMax());*/
 
-  if( va != 0 )
+  if( _vt_BODY.Magnitude() != 0 )
     beta = atan2( va, uwa );
 
   if (uwa != 0) {
@@ -242,12 +242,12 @@ void FGInitialCondition::SetVgroundFpsIC(double vg)
 {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
 
   vUVW_NED(eU) = vg * orientation.GetCosEuler(ePsi);
   vUVW_NED(eV) = vg * orientation.GetSinEuler(ePsi);
   vUVW_NED(eW) = 0.;
-  _vt_NED = vUVW_NED + _vWIND_NED;
+  _vt_NED = vUVW_NED - _vWIND_NED;
   vt = _vt_NED.Magnitude();
 
   calcAeroAngles(_vt_NED);
@@ -266,7 +266,7 @@ void FGInitialCondition::SetVtrueFpsIC(double vtrue)
 {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
 
   if (vt > 0.1)
     _vt_NED *= vtrue / vt;
@@ -274,7 +274,7 @@ void FGInitialCondition::SetVtrueFpsIC(double vtrue)
     _vt_NED = Tb2l * Tw2b * FGColumnVector3(vtrue, 0., 0.);
 
   vt = vtrue;
-  vUVW_NED = _vt_NED - _vWIND_NED;
+  vUVW_NED = _vt_NED + _vWIND_NED;
 
   calcAeroAngles(_vt_NED);
 
@@ -296,7 +296,7 @@ void FGInitialCondition::SetClimbRateFpsIC(double hdot)
 
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _WIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
   double hdot0 = -_vt_NED(eW);
 
   if (fabs(hdot0) < vt) { // Is this check really needed ?
@@ -305,7 +305,7 @@ void FGInitialCondition::SetClimbRateFpsIC(double hdot)
     _vt_NED(eV) *= scale;
   }
   _vt_NED(eW) = -hdot;
-  vUVW_NED = _vt_NED - _WIND_NED;
+  vUVW_NED = _vt_NED + _vWIND_NED;
 
   // Updating the angles theta and beta to keep the true airspeed amplitude
   calcThetaBeta(alpha, _vt_NED);
@@ -455,7 +455,7 @@ void FGInitialCondition::SetEulerAngleRadIC(int idx, double angle)
   const FGMatrix33& Tb2l = orientation.GetTInv();
   const FGMatrix33& Tl2b = orientation.GetT();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
   FGColumnVector3 _vUVW_BODY = Tl2b * vUVW_NED;
   FGColumnVector3 vOrient = orientation.GetEuler();
 
@@ -465,7 +465,7 @@ void FGInitialCondition::SetEulerAngleRadIC(int idx, double angle)
   if ((lastSpeedSet != setned) && (lastSpeedSet != setvg)) {
     const FGMatrix33& newTb2l = orientation.GetTInv();
     vUVW_NED = newTb2l * _vUVW_BODY;
-    _vt_NED = vUVW_NED + _vWIND_NED;
+    _vt_NED = vUVW_NED - _vWIND_NED;
     vt = _vt_NED.Magnitude();
   }
 
@@ -483,11 +483,11 @@ void FGInitialCondition::SetBodyVelFpsIC(int idx, double vel)
   const FGMatrix33& Tl2b = orientation.GetT();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
   FGColumnVector3 _vUVW_BODY = Tl2b * vUVW_NED;
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
 
   _vUVW_BODY(idx) = vel;
   vUVW_NED = Tb2l * _vUVW_BODY;
-  _vt_NED = vUVW_NED + _vWIND_NED;
+  _vt_NED = vUVW_NED - _vWIND_NED;
   vt = _vt_NED.Magnitude();
 
   calcAeroAngles(_vt_NED);
@@ -504,10 +504,10 @@ void FGInitialCondition::SetNEDVelFpsIC(int idx, double vel)
 {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
 
   vUVW_NED(idx) = vel;
-  _vt_NED = vUVW_NED + _vWIND_NED;
+  _vt_NED = vUVW_NED - _vWIND_NED;
   vt = _vt_NED.Magnitude();
 
   calcAeroAngles(_vt_NED);
@@ -521,7 +521,7 @@ void FGInitialCondition::SetNEDVelFpsIC(int idx, double vel)
 
 void FGInitialCondition::SetWindNEDFpsIC(double wN, double wE, double wD )
 {
-  FGColumnVector3 _vt_NED = vUVW_NED + FGColumnVector3(wN, wE, wD);
+  FGColumnVector3 _vt_NED = vUVW_NED - FGColumnVector3(wN, wE, wD);
   vt = _vt_NED.Magnitude();
 
   calcAeroAngles(_vt_NED);
@@ -536,7 +536,7 @@ void FGInitialCondition::SetCrossWindKtsIC(double cross)
 {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
   FGColumnVector3 _vCROSS(-orientation.GetSinEuler(ePsi), orientation.GetCosEuler(ePsi), 0.);
 
   // Gram-Schmidt process is used to remove the existing cross wind component
@@ -544,7 +544,7 @@ void FGInitialCondition::SetCrossWindKtsIC(double cross)
   // Which is now replaced by the new value. The input cross wind is expected
   // in knots, so first convert to fps, which is the internal unit used.
   _vWIND_NED += (cross * ktstofps) * _vCROSS;
-  _vt_NED = vUVW_NED + _vWIND_NED;
+  _vt_NED = vUVW_NED - _vWIND_NED;
   vt = _vt_NED.Magnitude();
 
   calcAeroAngles(_vt_NED);
@@ -559,7 +559,7 @@ void FGInitialCondition::SetHeadWindKtsIC(double head)
 {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
   // This is a head wind, so the direction vector for the wind
   // needs to be set opposite to the heading the aircraft
   // is taking. So, the cos and sin of the heading (psi)
@@ -571,7 +571,7 @@ void FGInitialCondition::SetHeadWindKtsIC(double head)
   // Which is now replaced by the new value. The input head wind is expected
   // in knots, so first convert to fps, which is the internal unit used.
   _vWIND_NED += (head * ktstofps) * _vHEAD;
-  _vt_NED = vUVW_NED + _vWIND_NED;
+  _vt_NED = vUVW_NED - _vWIND_NED;
 
   vt = _vt_NED.Magnitude();
 
@@ -588,7 +588,7 @@ void FGInitialCondition::SetWindDownKtsIC(double wD)
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
 
-  _vt_NED(eW) = vUVW_NED(eW) + wD * ktstofps;
+  _vt_NED(eW) = vUVW_NED(eW) - wD * ktstofps;
   vt = _vt_NED.Magnitude();
 
   calcAeroAngles(_vt_NED);
@@ -603,7 +603,7 @@ void FGInitialCondition::SetWindMagKtsIC(double mag)
 {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
   FGColumnVector3 _vHEAD(_vWIND_NED(eU), _vWIND_NED(eV), 0.);
   double windMag = _vHEAD.Magnitude();
 
@@ -614,7 +614,7 @@ void FGInitialCondition::SetWindMagKtsIC(double mag)
 
   _vWIND_NED(eU) = _vHEAD(eU);
   _vWIND_NED(eV) = _vHEAD(eV);
-  _vt_NED = vUVW_NED + _vWIND_NED;
+  _vt_NED = vUVW_NED - _vWIND_NED;
   vt = _vt_NED.Magnitude();
 
   calcAeroAngles(_vt_NED);
@@ -629,13 +629,13 @@ void FGInitialCondition::SetWindDirDegIC(double dir)
 {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
   double mag = _vWIND_NED.Magnitude(eU, eV);
   FGColumnVector3 _vHEAD(mag*cos(dir*degtorad), mag*sin(dir*degtorad), 0.);
 
   _vWIND_NED(eU) = _vHEAD(eU);
   _vWIND_NED(eV) = _vHEAD(eV);
-  _vt_NED = vUVW_NED + _vWIND_NED;
+  _vt_NED = vUVW_NED - _vWIND_NED;
   vt = _vt_NED.Magnitude();
 
   calcAeroAngles(_vt_NED);
@@ -924,7 +924,7 @@ double FGInitialCondition::GetWindDirDegIC(void) const
 {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
 
   return _vWIND_NED.Magnitude(eU, eV) == 0.0 ? 0.0
                               : atan2(_vWIND_NED(eV), _vWIND_NED(eU))*radtodeg;
@@ -935,7 +935,7 @@ double FGInitialCondition::GetWindDirDegIC(void) const
 FGColumnVector3 FGInitialCondition::GetWindNEDFpsIC(void) const {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  return _vt_NED - vUVW_NED;
+  return vUVW_NED - _vt_NED;
 }
 
 //******************************************************************************
@@ -944,7 +944,7 @@ double FGInitialCondition::GetWindMagFpsIC(void) const
 {
   const FGMatrix33& Tb2l = orientation.GetTInv();
   FGColumnVector3 _vt_NED = Tb2l * Tw2b * FGColumnVector3(vt, 0., 0.);
-  FGColumnVector3 _vWIND_NED = _vt_NED - vUVW_NED;
+  FGColumnVector3 _vWIND_NED = vUVW_NED - _vt_NED;
 
   return _vWIND_NED.Magnitude(eU, eV);
 }
@@ -956,7 +956,7 @@ double FGInitialCondition::GetBodyWindFpsIC(int idx) const
   const FGMatrix33& Tl2b = orientation.GetT();
   FGColumnVector3 _vt_BODY = Tw2b * FGColumnVector3(vt, 0., 0.);
   FGColumnVector3 _vUVW_BODY = Tl2b * vUVW_NED;
-  FGColumnVector3 _vWIND_BODY = _vt_BODY - _vUVW_BODY;
+  FGColumnVector3 _vWIND_BODY = _vUVW_BODY - _vt_BODY;
 
   return _vWIND_BODY(idx);
 }
