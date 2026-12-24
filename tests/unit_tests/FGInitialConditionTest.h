@@ -1,8 +1,14 @@
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <limits>
+#include <string>
+#include <vector>
 #include <cxxtest/TestSuite.h>
 
 #include <FGFDMExec.h>
 #include <initialization/FGInitialCondition.h>
+#include <input_output/FGLog.h>
 #include "TestAssertions.h"
 
 using namespace JSBSim;
@@ -10,6 +16,96 @@ using namespace JSBSim;
 const double epsilon = 100. * std::numeric_limits<double>::epsilon();
 const FGColumnVector3 zero {0.0, 0.0, 0.0};
 constexpr double ktstofps = 1852./(3600*0.3048);
+
+namespace {
+SGPath ToSGPath(const std::filesystem::path& path) {
+#ifdef _WIN32
+  return SGPath(path.wstring());
+#else
+  return SGPath::fromUtf8(path.string());
+#endif
+}
+
+struct ICCaptureLogger : public FGLogger {
+  struct Record {
+    LogLevel level;
+    bool hasFileLocation;
+    std::string message;
+  };
+
+  std::vector<Record> records;
+  bool currentHasLocation = false;
+  std::string currentMessage;
+
+  void SetLevel(LogLevel level) override {
+    log_level = level;
+    currentHasLocation = false;
+    currentMessage.clear();
+  }
+
+  void FileLocation(const std::string&, int) override {
+    currentHasLocation = true;
+  }
+
+  void Message(const std::string& message) override {
+    currentMessage.append(message);
+  }
+
+  void Flush(void) override {
+    if (!currentMessage.empty() || currentHasLocation) {
+      records.push_back({log_level, currentHasLocation, currentMessage});
+    }
+    currentHasLocation = false;
+    currentMessage.clear();
+  }
+
+  bool HasError(const std::string& substr, bool requireFileLocation) const {
+    for (const auto& r : records) {
+      if (r.level == LogLevel::ERROR &&
+          (!requireFileLocation || r.hasFileLocation) &&
+          r.message.find(substr) != std::string::npos) {
+        return true;
+      }
+    }
+    return false;
+  }
+};
+
+struct ICLoggerGuard {
+  FGLogger_ptr previous;
+  explicit ICLoggerGuard(FGLogger_ptr next) : previous(GetLogger()) {
+    SetLogger(std::move(next));
+  }
+  ~ICLoggerGuard() { SetLogger(std::move(previous)); }
+};
+
+struct ICTempFile {
+  std::filesystem::path path;
+  bool ok = false;
+
+  static std::filesystem::path UniquePath(const std::string& label) {
+    static size_t counter = 0;
+    const auto stamp =
+        std::chrono::steady_clock::now().time_since_epoch().count();
+    return std::filesystem::temp_directory_path() /
+           ("jsbsim_ic_test_" + label + "_" + std::to_string(stamp) + "_" +
+            std::to_string(++counter) + ".xml");
+  }
+
+  ICTempFile(const std::string& label, const std::string& contents)
+      : path(UniquePath(label)) {
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out << contents;
+    out.flush();
+    ok = out.good();
+  }
+
+  ~ICTempFile() {
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+  }
+};
+} // namespace
 
 class FGInitialConditionTest : public CxxTest::TestSuite
 {
@@ -405,5 +501,106 @@ public:
 
     TS_ASSERT_DELTA(ic.GetVtrueKtsIC(), 150.0, epsilon);
     TS_ASSERT_DELTA(ic.GetVgroundKtsIC(), 120.0, epsilon);
+  }
+
+  void testLoadMissingFile() {
+    auto logger = std::make_shared<ICCaptureLogger>();
+    ICLoggerGuard guard(logger);
+
+    FGFDMExec fdmex;
+    FGInitialCondition ic(&fdmex);
+
+    auto missing = ICTempFile::UniquePath("missing");
+    std::error_code ec;
+    std::filesystem::remove(missing, ec);
+
+    bool loaded = true;
+    TS_ASSERT_THROWS_NOTHING(loaded = ic.Load(ToSGPath(missing), false));
+    TS_ASSERT(!loaded);
+    TS_ASSERT(logger->HasError("could not be read.", false));
+  }
+
+  void testLoadWrongRootElement() {
+    auto logger = std::make_shared<ICCaptureLogger>();
+    ICLoggerGuard guard(logger);
+
+    ICTempFile wrongRoot("wrong_root",
+                         "<?xml version=\"1.0\"?>\n<not_initialize/>\n");
+    TS_ASSERT(wrongRoot.ok);
+
+    FGFDMExec fdmex;
+    FGInitialCondition ic(&fdmex);
+
+    bool loaded = true;
+    TS_ASSERT_THROWS_NOTHING(loaded = ic.Load(ToSGPath(wrongRoot.path), false));
+    TS_ASSERT(!loaded);
+    TS_ASSERT(logger->HasError("is not a reset file.", true));
+  }
+
+  void testLoadUnsupportedVersion() {
+    const char* versions[] = {"3.0", "0.5"};
+    for (const char* version : versions) {
+      auto logger = std::make_shared<ICCaptureLogger>();
+      ICLoggerGuard guard(logger);
+
+      ICTempFile badVersion(
+          "bad_version",
+          std::string("<?xml version=\"1.0\"?>\n<initialize name=\"bad\" version=\"") +
+              version + "\">\n  <running>0</running>\n</initialize>\n");
+      TS_ASSERT(badVersion.ok);
+
+      FGFDMExec fdmex;
+      FGInitialCondition ic(&fdmex);
+
+      bool loaded = true;
+      TS_ASSERT_THROWS_NOTHING(loaded = ic.Load(ToSGPath(badVersion.path), false));
+      TS_ASSERT(!loaded);
+      TS_ASSERT(!ic.IsEngineRunning(0));
+      TS_ASSERT(logger->HasError(
+          "Only initialization file formats 1 and 2 are currently supported",
+          true));
+    }
+  }
+
+  void testLoadFailedV1DoesNotSetRunningEngines() {
+    auto logger = std::make_shared<ICCaptureLogger>();
+    ICLoggerGuard guard(logger);
+
+    ICTempFile badLat("bad_lat",
+                      "<?xml version=\"1.0\"?>\n"
+                      "<initialize name=\"bad_lat\">\n"
+                      "  <latitude unit=\"DEG\">200.0</latitude>\n"
+                      "  <running>0</running>\n"
+                      "</initialize>\n");
+    TS_ASSERT(badLat.ok);
+
+    FGFDMExec fdmex;
+    FGInitialCondition ic(&fdmex);
+
+    bool loaded = true;
+    TS_ASSERT_THROWS_NOTHING(loaded = ic.Load(ToSGPath(badLat.path), false));
+    TS_ASSERT(!loaded);
+    TS_ASSERT(!ic.IsEngineRunning(0));
+  }
+
+  void testLoadValidFile() {
+    auto logger = std::make_shared<ICCaptureLogger>();
+    ICLoggerGuard guard(logger);
+
+    ICTempFile validIC("valid",
+                       "<?xml version=\"1.0\"?>\n"
+                       "<initialize name=\"valid\">\n"
+                       "  <altitudeMSL unit=\"FT\">1000.0</altitudeMSL>\n"
+                       "  <running>0</running>\n"
+                       "</initialize>\n");
+    TS_ASSERT(validIC.ok);
+
+    FGFDMExec fdmex;
+    FGInitialCondition ic(&fdmex);
+
+    bool loaded = false;
+    TS_ASSERT_THROWS_NOTHING(loaded = ic.Load(ToSGPath(validIC.path), false));
+    TS_ASSERT(loaded);
+    TS_ASSERT(ic.IsEngineRunning(0));
   }
 };
