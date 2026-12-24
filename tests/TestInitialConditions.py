@@ -507,4 +507,42 @@ class TestInitialConditions(JSBSimTestCase):
         self.assertAlmostEqual(fdm['ic/vt-kts'], 150.0)
         self.assertAlmostEqual(fdm['ic/vg-kts'], 120.0)
 
+    def test_load_script_with_invalid_ic(self):
+        script_path = os.path.abspath('bad_ic_script.xml')
+        with open(script_path, 'w') as f:
+            f.write("""<?xml version="1.0"?>
+<runscript name="bad_ic_test">
+  <use aircraft="c172p" initialize="nonexistent_ic_file"/>
+  <run start="0.0" end="1.0" dt="0.008333"/>
+</runscript>
+""")
+
+        wrong_root_path = os.path.abspath('wrong_root_ic.xml')
+        with open(wrong_root_path, 'w') as f:
+            f.write("""<?xml version="1.0"?>
+<not_initialize/>
+""")
+
+        bad_version_path = os.path.abspath('bad_version_ic.xml')
+        with open(bad_version_path, 'w') as f:
+            f.write("""<?xml version="1.0"?>
+<initialize name="bad" version="3.0"/>
+""")
+
+        # Missing IC file referenced by script
+        fdm = self.create_fdm()
+        self.assertFalse(fdm.load_script(script_path))
+        self.delete_fdm()
+
+        # Non-<initialize> root element via script override and direct load_ic
+        fdm = self.create_fdm()
+        self.assertFalse(fdm.load_script(script_path, 0.0, wrong_root_path))
+        self.assertFalse(fdm.load_ic(wrong_root_path, False))
+        self.delete_fdm()
+
+        # Unsupported IC format version via script override and direct load_ic
+        fdm = self.create_fdm()
+        self.assertFalse(fdm.load_script(script_path, 0.0, bad_version_path))
+        self.assertFalse(fdm.load_ic(bad_version_path, False))
+
 RunTest(TestInitialConditions)

@@ -1020,15 +1020,15 @@ bool FGInitialCondition::Load(const SGPath& rstfile, bool useAircraftPath)
 
   // Make sure that the document is valid
   if (!document) {
-    LogException err;
-    err << "File: " << init_file_name << " could not be read.\n";
-    throw err;
+    FGLogging log(LogLevel::ERROR);
+    log << "File: " << init_file_name << " could not be read.\n";
+    return false;
   }
 
   if (document->GetName() != "initialize") {
-    LogException err;
-    err << "File: " << init_file_name << " is not a reset file.\n";
-    throw err;
+    FGXMLLogging log(document, LogLevel::ERROR);
+    log << "File: " << init_file_name << " is not a reset file.\n";
+    return false;
   }
 
   bool result = false;
@@ -1037,13 +1037,13 @@ bool FGInitialCondition::Load(const SGPath& rstfile, bool useAircraftPath)
   if (document->HasAttribute("version")) {
     double version = document->GetAttributeValueAsNumber("version");
 
-    if (version >= 3.0) {
-      XMLLogException err(document);
-      err << "Only initialization file formats 1 and 2 are currently supported\n";
-      throw err;
+    if (version >= 3.0 || version < 1.0) {
+      FGXMLLogging log(document, LogLevel::ERROR);
+      log << "Only initialization file formats 1 and 2 are currently supported\n";
+      return false;
     } else if (version >= 2.0) {
       result = Load_v2(document);
-    } else if (version >= 1.0) {
+    } else {
       result = Load_v1(document);
     }
 
@@ -1051,8 +1051,11 @@ bool FGInitialCondition::Load(const SGPath& rstfile, bool useAircraftPath)
     result = Load_v1(document);
   }
 
+  if (!result)
+    return false;
+
   // Check to see if any engines are specified to be initialized in a running state
-    Element* running_elements = document->FindElement("running");
+  Element* running_elements = document->FindElement("running");
   while (running_elements) {
     int engineNumber = int(running_elements->GetDataAsNumber());
     enginesRunning |= engineNumber == -1 ? engineNumber : 1 << engineNumber;
