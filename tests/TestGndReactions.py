@@ -154,5 +154,26 @@ class TestGndReactions(JSBSimTestCase):
         self.assertAlmostEqual(My_total/My, 0.0, delta=1E-6)
         self.assertAlmostEqual(Mz_total/Mz, 0.0, delta=1E-6)
 
+    def test_maximum_force_limit(self):
+        fdm = self.create_fdm()
+        fdm.set_aircraft_path(self.sandbox.path_to_jsbsim_file('tests'))
+        fdm.load_model('tripod', False)
+
+        fdm['ic/h-sl-ft'] = 0.1
+        # Let's go to the North pole to get rid of the centrifugal and Coriolis
+        # accelerations.
+        fdm['ic/lat-gc-deg'] = 90.0
+
+        maximum_force = 100.0
+        fdm['ground/maximum-force-lbs'] = maximum_force
+
+        fdm.run_ic()
+
+        n = 3 # Number of contacts
+        for _ in range(120):
+            fdm.run()
+            # No contact may push with more than the maximum force
+            self.assertLessEqual(abs(fdm['forces/fbz-gear-lbs']), n*maximum_force + 1E-6)
+
 
 RunTest(TestGndReactions)
