@@ -71,12 +71,13 @@ if(WIN32)
 
   # Windows needs the DLL to be copied locally for unit tests to run.
   if(BUILD_SHARED_LIBS)
-    add_custom_command(OUTPUT ${JSBSIM_TEST_PACKAGE_DIR}/JSBSim.dll
-                        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                        $<TARGET_FILE:libJSBSim>
-                        ${JSBSIM_TEST_PACKAGE_DIR})
-    add_custom_target(CopyJSBSimDLL ALL DEPENDS ${JSBSIM_TEST_PACKAGE_DIR}/JSBSim.dll)
-    add_dependencies(CopyJSBSimDLL libJSBSim)
+    # An existing copy may be from an earlier build or configuration.
+    add_custom_target(CopyJSBSimDLL
+                      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                              $<TARGET_FILE:libJSBSim> ${JSBSIM_TEST_PACKAGE_DIR}
+                      DEPENDS libJSBSim
+                      VERBATIM)
+    add_dependencies(_jsbsim CopyJSBSimDLL)
   endif(BUILD_SHARED_LIBS)
 
   if(SKBUILD)
