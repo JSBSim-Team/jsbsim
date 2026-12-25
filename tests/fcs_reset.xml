@@ -1,0 +1,31 @@
+<system>
+  <property value="1.0">test/input</property>
+  <property>test/angle</property>
+  <channel name="test">
+    <actuator name="test/actuator-lag">
+      <input>test/input</input>
+      <lag>2.0</lag>
+    </actuator>
+    <actuator name="test/actuator-rate-limit">
+      <input>test/input</input>
+      <rate_limit>0.5</rate_limit>
+    </actuator>
+    <actuator name="test/actuator-hysteresis">
+      <input>test/input</input>
+      <hysteresis_width>0.4</hysteresis_width>
+    </actuator>
+    <sensor name="test/sensor-drift">
+      <input>test/input</input>
+      <drift_rate>0.1</drift_rate>
+    </sensor>
+    <linear_actuator name="test/linear-actuator">
+      <input>test/angle</input>
+      <module>360</module>
+    </linear_actuator>
+    <linear_actuator name="test/linear-actuator-lag">
+      <input>test/angle</input>
+      <module>360</module>
+      <lag>2.0</lag>
+    </linear_actuator>
+  </channel>
+</system>
