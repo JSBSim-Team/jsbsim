@@ -153,6 +153,21 @@ FGRocket::~FGRocket(void)
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+void FGRocket::ResetToIC(void)
+{
+  FGEngine::ResetToIC();
+
+  BurnTime = 0.0;
+  It = ItVac = 0.0;
+  VacThrust = 0.0;
+  TotalPropellantExpended = 0.0;
+  PropellantFlowRate = 0.0;
+  OxidizerFlowRate = OxidizerExpended = 0.0;
+  Flameout = false;
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 void FGRocket::Calculate(void)
 {
   if (FDMExec->IntegrationSuspended()) return;
