@@ -137,6 +137,10 @@ public:
   /** Determines the thrust.*/
   void Calculate(void);
 
+  /** Resets the burn state (burn time, propellant expended, impulse, ...) to
+      the unlit condition. */
+  void ResetToIC(void) override;
+
   /** The fuel need is calculated based on power levels and flow rate for that
       power level. It is also turned from a rate into an actual amount (pounds)
       by multiplying it by the delta T and the rate.

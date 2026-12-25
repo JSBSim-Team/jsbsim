@@ -1,7 +1,7 @@
 # TestThrusterReset.py
 #
-# Check that a reset brings propellers and rotors back to rest so that the same
-# inputs give the same trajectory before and after a reset.
+# Check that a reset brings propellers, rotors and rockets back to rest so that
+# the same inputs give the same trajectory before and after a reset.
 #
 # Copyright (c) 2026 Alexander Kalmykov
 #
@@ -101,5 +101,37 @@ class TestThrusterReset(JSBSimTestCase):
                           'fcs/throttle-cmd-norm[0]': 1.0,
                           'fcs/advance-cmd-norm[0]': 0.5},
                          ['propulsion/engine[0]/blade-angle'], 600, ADAMS_BASHFORTH2)
+
+    def test_rocket(self):
+        # Two solid rocket boosters (engines 0 and 1) and a liquid propellant
+        # engine (engine 2). The burn state of a rocket must be cleared by a
+        # reset, otherwise a booster resumes the previous burn.
+        throttles = {f'fcs/throttle-cmd-norm[{i}]': 1.0 for i in range(3)}
+        self.check_reset('J246', 'LC39', throttles,
+                         ['propulsion/engine[0]/vacuum-thrust_lbs',
+                          'propulsion/engine[0]/total-vac-impulse',
+                          'propulsion/engine[1]/vacuum-thrust_lbs',
+                          'propulsion/engine[2]/oxi-flow-rate-pps',
+                          'propulsion/engine[2]/total-impulse'],
+                         240, self._default_method)
+
+    def test_unlit_booster_after_reset(self):
+        # A solid rocket booster is ignited by setting its throttle to 1. It
+        # must therefore not deliver any thrust, nor burn any propellant, as
+        # long as it has not been ignited again after a reset.
+        fdm = self.create_fdm()
+        fdm.load_model('J246')
+        fdm.load_ic('LC39', True)
+        fdm.run_ic()
+        contents = fdm['propulsion/tank[0]/contents-lbs']
+
+        self.run_steps(fdm, {'fcs/throttle-cmd-norm[0]': 1.0}, [], 240)
+        self.assertGreater(fdm['propulsion/engine[0]/vacuum-thrust_lbs'], 3E6)
+        self.assertLess(fdm['propulsion/tank[0]/contents-lbs'], contents)
+
+        fdm.reset_to_initial_conditions(0)
+        self.run_steps(fdm, {'fcs/throttle-cmd-norm[0]': 0.0}, [], 240)
+        self.assertEqual(fdm['propulsion/engine[0]/vacuum-thrust_lbs'], 0.0)
+        self.assertEqual(fdm['propulsion/tank[0]/contents-lbs'], contents)
 
 RunTest(TestThrusterReset)
