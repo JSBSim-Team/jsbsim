@@ -63,4 +63,32 @@ class TestTurbulenceTustin(JSBSimTestCase):
 
         return math.sqrt(sum_w2/n)
 
+    def testTrimWithTustinZeroDt(self):
+        # Regression test for JSBSim-Team/jsbsim#1580:
+        # Calling trim (or RunIC) with ttTustin enabled sets totalDeltaT = 0.0.
+        # Previously this caused division by zero / NaN and tripped an assertion
+        # in FGTable::GetValue().
+        fdm = self.create_fdm()
+        fdm['simulation/randomseed'] = 1
+        fdm.load_model('c172p')
+        fdm.set_dt(0.000833333)
+        fdm['ic/vt-fps'] = 0.0
+        fdm.run_ic()
+
+        fdm['atmosphere/turb-type'] = 4  # ttTustin
+        fdm['atmosphere/wind-mag-fps'] = 6.56
+        fdm['atmosphere/turbulence/milspec/windspeed_at_20ft_AGL-fps'] = 2.18
+        fdm['atmosphere/turbulence/milspec/severity'] = 1
+
+        while fdm.get_sim_time() < 0.01:
+            fdm.run()
+
+        fdm['simulation/do_simple_trim'] = 2  # Ground trim
+
+        while fdm.get_sim_time() < 0.05:
+            fdm.run()
+            self.assertFalse(math.isnan(fdm['atmosphere/turb-north-fps']))
+            self.assertFalse(math.isnan(fdm['atmosphere/turb-east-fps']))
+            self.assertFalse(math.isnan(fdm['atmosphere/turb-down-fps']))
+
 RunTest(TestTurbulenceTustin)
