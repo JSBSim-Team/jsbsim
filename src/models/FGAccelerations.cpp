@@ -97,6 +97,7 @@ bool FGAccelerations::InitModel(void)
   vUVWidot.InitMatrix();
   vUVWdot.InitMatrix();
   vBodyAccel.InitMatrix();
+  vMoments.InitMatrix();
 
   return true;
 }
@@ -116,6 +117,8 @@ bool FGAccelerations::Run(bool Holding)
 
   if (!FDMExec->GetHoldDown())
     CalculateFrictionForces(in.DeltaT * rate);  // Update rate derivatives with friction forces
+
+  vMoments = in.Moment + vFrictionMoments;
 
   Debug(2);
   return false;
@@ -156,6 +159,8 @@ void FGAccelerations::CalculatePQRdot(void)
     // acceleration is zero in the body frame.
     vPQRdot.InitMatrix();
     vPQRidot = vPQRdot - in.vPQRi * (in.Ti2b * in.vOmegaPlanet);
+    // The moment that holds the body, so that GetMoments() matches vPQRidot.
+    in.Moment = in.J * vPQRidot + in.vPQRi * (in.J * in.vPQRi);
   }
   else {
     vPQRidot = in.Jinv * (in.Moment - in.vPQRi * (in.J * in.vPQRi));
@@ -213,6 +218,11 @@ void FGAccelerations::SetHoldDown(bool hd)
     vUVWdot.InitMatrix();
     vPQRdot.InitMatrix();
     vPQRidot = vPQRdot - in.vPQRi * (in.Ti2b * in.vOmegaPlanet);
+    // FGPropagate::SetHoldDown leaves the body turning with the planet.
+    const FGColumnVector3 vPQRiHeld = in.Ti2b * in.vOmegaPlanet;
+    vMoments = in.J * vPQRidot + vPQRiHeld * (in.J * vPQRiHeld);
+    vFrictionForces.InitMatrix();
+    vFrictionMoments.InitMatrix();
   }
 }
 

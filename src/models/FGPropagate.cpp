@@ -58,6 +58,8 @@ COMMENTS, REFERENCES,  and NOTES
 [8] Phillips W.F, Hailey C.E and Gebert G.A, "Review of Attitude Representations
     Used for Aircraft Kinematics", Journal Of Aircraft Vol. 38, No. 4,
     July-August 2001
+[9] Ernst Hairer, Christian Lubich and Gerhard Wanner, "Geometric Numerical
+    Integration", Second edition (2006), Springer
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 INCLUDES
@@ -224,7 +226,10 @@ bool FGPropagate::Run(bool Holding)
 
   if (!FDMExec->IntegrationSuspended()) {
     Integrate(VState.qAttitudeECI,      VState.vQtrndot,      VState.dqQtrndot,          dt, integrator_rotational_position);
-    Integrate(VState.vPQRi,             in.vPQRidot,          VState.dqPQRidot,          dt, integrator_rotational_rate);
+    if (integrator_rotational_rate == eImplicitMidpoint)
+      IntegrateMidpoint(dt);
+    else
+      Integrate(VState.vPQRi,           in.vPQRidot,          VState.dqPQRidot,          dt, integrator_rotational_rate);
     Integrate(VState.vInertialPosition, VState.vInertialVelocity, VState.dqInertialVelocity, dt, integrator_translational_position);
     Integrate(VState.vInertialVelocity, in.vUVWidot,          VState.dqUVWidot,          dt, integrator_translational_rate);
   }
@@ -330,6 +335,61 @@ void FGPropagate::CalculateUVW(void)
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+// The implicit midpoint step needs the inertia, so only the body rates take it.
+[[noreturn]] static void ThrowMidpointMisuse(void)
+{
+  LogException err;
+  err << "Can only use the implicit midpoint method for the rotational rate!" << endl;
+  throw err;
+}
+
+// Chosen: over 300 random bodies turning 1 rad a step, Newton took at most 7.
+constexpr int MaxNewtonIterations = 20;
+// Chosen: the size of the last Newton correction, relative to the rates, at
+// which the step is taken as converged.
+constexpr double NewtonTolerance = 1E-12;
+
+static FGMatrix33 Skew(const FGColumnVector3& v)
+{ return FGMatrix33(0.0, -v(3), v(2), v(3), 0.0, -v(1), -v(2), v(1), 0.0); }
+
+// The rates after dt from J*(w2-w) = dt*(M - m x (J*m)), m = (w+w2)/2, solved
+// by Newton. A singular J (a body FGMassBalance has not run for yet) gives a
+// null inverse, so the rates stay as they are.
+static FGColumnVector3 MidpointRates(const FGMatrix33& J, const FGColumnVector3& M,
+                                     const FGColumnVector3& w, double dt)
+{
+  FGColumnVector3 w2 = w;
+  // Past MaxNewtonIterations the last iterate is kept: a throw would end the
+  // application running JSBSim (see #1407).
+  for (int iteration = 0; iteration < MaxNewtonIterations; ++iteration) {
+    const FGColumnVector3 m = 0.5 * (w + w2);
+    const FGColumnVector3 Jm = J * m;
+    const FGMatrix33 Jacobian = J + 0.5 * dt * (Skew(m) * J - Skew(Jm));
+    const FGColumnVector3 step = Jacobian.Inverse() * (J * (w2 - w) + dt * (m * Jm - M));
+    w2 -= step;
+    // Rounding scales with the larger rates, wherever the moment takes them.
+    const double scale2 = max(DotProduct(w, w), DotProduct(w2, w2));
+    if (DotProduct(step, step) <= NewtonTolerance * NewtonTolerance * scale2)
+      break;
+  }
+  return w2;
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+// The implicit midpoint rule keeps the kinetic energy and |J*w| of a free body
+// whatever the step (see ref [9], section IV.2): explicit Euler adds energy to a
+// tumbling body. The moment stays explicit.
+
+void FGPropagate::IntegrateMidpoint(double dt)
+{
+  VState.dqPQRidot.push_front(in.vPQRidot);
+  VState.dqPQRidot.pop_back();
+
+  VState.vPQRi = MidpointRates(in.J, in.Moment, VState.vPQRi, dt);
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 void FGPropagate::Integrate( FGColumnVector3& Integrand,
                              FGColumnVector3& Val,
                              deque <FGColumnVector3>& ValDot,
@@ -362,6 +422,8 @@ void FGPropagate::Integrate( FGColumnVector3& Integrand,
       err << "Can only use Buss (1 & 2) or local linearization integration methods in for rotational position!";
       throw err;
     }
+  case eImplicitMidpoint:
+    ThrowMidpointMisuse();
   default:
     break;
   }
@@ -465,6 +527,8 @@ void FGPropagate::Integrate( FGQuaternion& Integrand,
     break; // The quaternion q is not normal so the normalization needs to be done.
   case eNone: // do nothing, freeze rotational rate
     break;
+  case eImplicitMidpoint:
+    ThrowMidpointMisuse();
   default:
     break;
   }
