@@ -28,6 +28,7 @@
             <xs:attribute name="initialize" type="xs:token" use="required"/>
           </xs:complexType>
         </xs:element>
+        <xs:element name="output" minOccurs="0" maxOccurs="unbounded" type="output"/>
         <xs:element ref="run"/>
         <xs:element name="output" minOccurs="0" maxOccurs="unbounded" type="output"/>
         <xs:element name="tolerances" minOccurs="0">
@@ -58,21 +59,23 @@
     <xs:complexType>
       <xs:sequence>
         <xs:element name="description" minOccurs="0" type="xs:string"/>
-        <xs:element name="property" minOccurs="0" maxOccurs="unbounded">
-          <xs:annotation><xs:documentation>
-            A property element placed within the run element (in a sort of
-            "global" script space) allows variables to be created for scripting.
-            The property can be given an initial value, as well.
-          </xs:documentation></xs:annotation>
-          <xs:complexType>
-            <xs:simpleContent>
-              <xs:extension base="property-with-value">
-                <xs:attribute name="persistent" type="xs:boolean"/>
-              </xs:extension>
-            </xs:simpleContent>
-          </xs:complexType>
-        </xs:element>
-        <xs:element ref="event" minOccurs="0" maxOccurs="unbounded"/>
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+          <xs:element name="property">
+            <xs:annotation><xs:documentation>
+              A property element placed within the run element (in a sort of
+              "global" script space) allows variables to be created for scripting.
+              The property can be given an initial value, as well.
+            </xs:documentation></xs:annotation>
+            <xs:complexType>
+              <xs:simpleContent>
+                <xs:extension base="property-with-value">
+                  <xs:attribute name="persistent" type="xs:boolean"/>
+                </xs:extension>
+              </xs:simpleContent>
+            </xs:complexType>
+          </xs:element>
+          <xs:element ref="event"/>
+        </xs:choice>
       </xs:sequence>
       <xs:attribute name="start" type="positive-number" use="optional">
         <xs:annotation><xs:documentation>
@@ -202,7 +205,7 @@
     <xs:complexType>
       <xs:sequence minOccurs="0" maxOccurs="unbounded">
         <xs:element name="description" minOccurs="0" type="xs:string"/>
-        <xs:element name="property" type="property-with-caption"/>
+        <xs:element name="property" minOccurs="0" type="property-with-caption"/>
       </xs:sequence>
       <xs:attribute name="format" use="optional">
         <xs:simpleType>
