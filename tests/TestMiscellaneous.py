@@ -125,6 +125,33 @@ class TestMiscellaneous(JSBSimTestCase):
         fdm = self.create_fdm(pm)
         self.assertAlmostEqual(fdm["ic/lat-geod-deg"], 0.0)
 
+    def test_controls_reset(self):
+        # Check that a reset brings the pilot controls back to the state they
+        # are in when an aircraft is loaded: gear down, brakes released, etc.
+        fdm = self.create_fdm()
+        fdm.load_model("c310")
+        fdm.run_ic()
+
+        controls = ["gear/gear-cmd-norm", "gear/gear-pos-norm"]
+        for name in ("aileron", "elevator", "rudder", "flap", "speedbrake",
+                     "spoiler", "pitch-trim", "roll-trim", "yaw-trim",
+                     "left-brake", "right-brake", "center-brake",
+                     "throttle", "mixture", "advance", "feather"):
+            controls.append(f"fcs/{name}-cmd-norm")
+        defaults = {name: fdm[name] for name in controls}
+        self.assertEqual(defaults["gear/gear-pos-norm"], 1.0)
+
+        for name, value in defaults.items():
+            fdm[name] = 1.0 - value
+        for _ in range(10):
+            fdm.run()
+        for name, value in defaults.items():
+            self.assertNotEqual(fdm[name], value, msg=name)
+
+        fdm.reset_to_initial_conditions(0)
+        for name, value in defaults.items():
+            self.assertEqual(fdm[name], value, msg=name)
+
     def test_inherit_with_extra_args(self):
         # Regression test for issue 611
         # Make sure that extra args can be added to the constructor of classes

@@ -126,9 +126,13 @@ bool FGFCS::InitModel(void)
   for (i=0; i<MixtureCmd.size(); i++) MixtureCmd[i] = 0.0;
   for (i=0; i<PropAdvance.size(); i++) PropAdvance[i] = 0.0;
   for (i=0; i<PropFeather.size(); i++) PropFeather[i] = 0.0;
+  for (i=0; i<PropAdvanceCmd.size(); i++) PropAdvanceCmd[i] = 0.0;
+  for (i=0; i<PropFeatherCmd.size(); i++) PropFeatherCmd[i] = false;
+  for (i=0; i<BrakePos.size(); i++) BrakePos[i] = 0.0;
 
   DaCmd = DeCmd = DrCmd = DfCmd = DsbCmd = DspCmd = 0;
   PTrimCmd = YTrimCmd = RTrimCmd = 0.0;
+  GearCmd = GearPos = 1; // default to gear down
   TailhookPos = WingFoldPos = 0.0;
 
   for (i=0;i<NForms;i++) {
