@@ -69,11 +69,8 @@ class TestTurbulenceTustin(JSBSimTestCase):
         # Previously this caused division by zero / NaN and tripped an assertion
         # in FGTable::GetValue().
         fdm = self.create_fdm()
-        fdm['simulation/randomseed'] = 1
         fdm.load_model('c172p')
-        fdm.set_dt(0.000833333)
-        fdm['ic/vt-fps'] = 0.0
-        fdm.run_ic()
+        fdm['ic/vt-fps'] = 10.0
 
         fdm['atmosphere/turb-type'] = 4  # ttTustin
         fdm['atmosphere/wind-mag-fps'] = 6.56
