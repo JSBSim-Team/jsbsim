@@ -111,7 +111,8 @@ FGTurbine::FGTurbine(FGFDMExec* exec, Element *el, int engine_number, struct Inp
   N1_spinup = 1.0; N2_spinup = 3.0; IgnitionN1 = 5.21; IgnitionN2 = 25.18; N1_start_rate = 1.4; N2_start_rate = 2.0;
   N1_spindown = 2.0; N2_spindown = 2.0;
   InjectionTime = 30.0;
-  InjectionTimer = InjWaterNorm = 0.0;
+  InjectionTimer = InjWaterNorm = InitialInjWaterNorm = 0.0;
+  InjN1increment = InjN2increment = 0.0;
   EPR = 1.0;
   disableWindmill = false;
   ThrottlePos = 0.0;
@@ -126,10 +127,11 @@ void FGTurbine::ResetToIC(void)
 {
   FGEngine::ResetToIC();
 
-  N1 = N2 = InjN1increment = InjN2increment = 0.0;
+  N1 = N2 = 0.0;
   N2norm = 0.0;
   correctedTSFC = TSFC->GetValue();
-  AugmentCmd = InjWaterNorm = 0.0;
+  AugmentCmd = InjectionTimer = 0.0;
+  InjWaterNorm = InitialInjWaterNorm;
   InletPosition = NozzlePosition = 1.0;
   Stalled = Seized = Overtemp = Fire = Augmentation = Injection = Reversed = false;
   Cutoff = true;
@@ -508,7 +510,7 @@ bool FGTurbine::Load(FGFDMExec* exec, Element *el)
     Injected = (int)el->FindElementValueAsNumber("injected");
   if (el->FindElement("injection-time")){
     InjectionTime = el->FindElementValueAsNumber("injection-time");
-    InjWaterNorm =1.0;
+    InitialInjWaterNorm = InjWaterNorm = 1.0;
   }
   if (el->FindElement("injection-N1-inc"))
     InjN1increment = el->FindElementValueAsNumber("injection-N1-inc");
