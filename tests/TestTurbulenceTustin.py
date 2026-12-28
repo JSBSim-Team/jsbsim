@@ -79,6 +79,7 @@ class TestTurbulenceTustin(JSBSimTestCase):
         fdm['atmosphere/wind-mag-fps'] = 6.56
         fdm['atmosphere/turbulence/milspec/windspeed_at_20ft_AGL-fps'] = 2.18
         fdm['atmosphere/turbulence/milspec/severity'] = 1
+        fdm.run_ic()
 
         while fdm.get_sim_time() < 0.01:
             fdm.run()
