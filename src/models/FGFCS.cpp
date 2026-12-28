@@ -73,20 +73,10 @@ CLASS IMPLEMENTATION
 
 FGFCS::FGFCS(FGFDMExec* fdm) : FGModel(fdm, "FGFCS"), ChannelRate(1)
 {
-  int i;
   systype = stFCS;
 
-  DaCmd = DeCmd = DrCmd = DfCmd = DsbCmd = DspCmd = 0;
-  PTrimCmd = YTrimCmd = RTrimCmd = 0.0;
-  GearCmd = GearPos = 1; // default to gear down
-  BrakePos.resize(FGLGear::bgNumBrakeGroups);
-  TailhookPos = WingFoldPos = 0.0;
-
+  InitializeControls();
   bind();
-  for (i=0;i<NForms;i++) {
-    DePos[i] = DaLPos[i] = DaRPos[i] = DrPos[i] = 0.0;
-    DfPos[i] = DsbPos[i] = DspPos[i] = 0.0;
-  }
 
   Debug(0);
 }
@@ -118,6 +108,21 @@ bool FGFCS::InitModel(void)
 {
   if (!FGModel::InitModel()) return false;
 
+  InitializeControls();
+
+  // Reset the channels components.
+  for (unsigned int i=0; i<SystemChannels.size(); i++) SystemChannels[i]->Reset();
+
+  return true;
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+// Sets the commands and the positions of the controls to their initial values.
+// This is called by both the constructor and InitModel() so that the controls
+// are in the same state after a reset as when the aircraft was loaded.
+
+void FGFCS::InitializeControls(void)
+{
   unsigned int i;
 
   for (i=0; i<ThrottlePos.size(); i++) ThrottlePos[i] = 0.0;
@@ -128,7 +133,7 @@ bool FGFCS::InitModel(void)
   for (i=0; i<PropFeather.size(); i++) PropFeather[i] = 0.0;
   for (i=0; i<PropAdvanceCmd.size(); i++) PropAdvanceCmd[i] = 0.0;
   for (i=0; i<PropFeatherCmd.size(); i++) PropFeatherCmd[i] = false;
-  for (i=0; i<BrakePos.size(); i++) BrakePos[i] = 0.0;
+  BrakePos.assign(FGLGear::bgNumBrakeGroups, 0.0);
 
   DaCmd = DeCmd = DrCmd = DfCmd = DsbCmd = DspCmd = 0;
   PTrimCmd = YTrimCmd = RTrimCmd = 0.0;
@@ -139,11 +144,6 @@ bool FGFCS::InitModel(void)
     DePos[i] = DaLPos[i] = DaRPos[i] = DrPos[i] = 0.0;
     DfPos[i] = DsbPos[i] = DspPos[i] = 0.0;
   }
-
-  // Reset the channels components.
-  for (unsigned int i=0; i<SystemChannels.size(); i++) SystemChannels[i]->Reset();
-
-  return true;
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
