@@ -78,9 +78,6 @@ class TestTurbulenceTustin(JSBSimTestCase):
         fdm['atmosphere/turbulence/milspec/severity'] = 1
         fdm.run_ic()
 
-        while fdm.get_sim_time() < 0.01:
-            fdm.run()
-
         fdm['simulation/do_simple_trim'] = 2  # Ground trim
 
         while fdm.get_sim_time() < 0.05:
