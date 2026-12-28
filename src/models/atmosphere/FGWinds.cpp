@@ -160,7 +160,7 @@ bool FGWinds::Run(bool Holding)
     // Skip turbulence and cosine gust while trimming.
     vTotalWindNED = vWindNED + vGustNED;
   } else {
-    if (in.totalDeltaT != 0.0) Turbulence(in.DistanceAGL);
+    if (in.totalDeltaT > 0.0) Turbulence(in.DistanceAGL);
     if (oneMinusCosineGust.gustProfile.Running) CosineGust();
     vTotalWindNED = vWindNED + vGustNED + vCosineGust + vTurbulenceNED;
   }
