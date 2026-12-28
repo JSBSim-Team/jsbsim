@@ -100,6 +100,7 @@ public:
 
   enum phaseType { tpOff, tpRun, tpSpinUp, tpStart, tpTrim };
 
+  void ResetToIC(void);
   void Calculate(void);
   double CalcFuelNeed(void);
 
