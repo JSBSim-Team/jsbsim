@@ -38,6 +38,7 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestExternalReactions
                  TestTurbine
                  TestAeroFuncFrame
+                 TestAeroReset
                  TestTemplateFunctions
                  TestDensityAltitude
                  TestPressureAltitude

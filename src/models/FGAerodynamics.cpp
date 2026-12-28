@@ -117,11 +117,9 @@ bool FGAerodynamics::InitModel(void)
   impending_stall = stall_hyst = 0.0;
   alphaclmin = alphaclmin0;
   alphaclmax = alphaclmax0;
-  alphahystmin = alphahystmax = 0.0;
   clsq = lod = 0.0;
   alphaw = 0.0;
   bi2vel = ci2vel = 0.0;
-  AeroRPShift = 0;
   vDeltaRP.InitMatrix();
   vForces.InitMatrix();
   vMoments.InitMatrix();
