@@ -441,8 +441,7 @@ void FGRotor::calc_flow_and_thrust( double theta_0, double Uw, double Ww,
                           - std::numeric_limits<double>::min_exponent
                           + std::numeric_limits<double>::digits;
 
-  double ct_over_sigma = 0.0;
-  double ct_l, ct_t0, ct_t1;
+  double ct_t0, ct_t1;
   double mu2;
 
   mu = Uw/(Omega*Radius); // /SH79/ eqn(24)
@@ -455,11 +454,15 @@ void FGRotor::calc_flow_and_thrust( double theta_0, double Uw, double Ww,
   // inflow ratio of the hub velocity alone, positive up through the disc
   const double lambda_w = Ww/(Omega*Radius);
 
+  auto ct_over_sigma_at = [&](double lambda_try) { // /SH79/ eqn(27)
+    return (LiftCurveSlope/2.0)*((1.0/2.0*B[2] + 1.0/4.0 * mu2) * lambda_try
+                                 + ct_t0 + ct_t1);
+  };
+
   // the inflow that momentum theory gives for the thrust at a given inflow
   auto c0 = [&](double nu_try) {
     double lambda_try = lambda_w - nu_try; // /SH79/ eqn(25)
-    double ct = (LiftCurveSlope/2.0)*((1.0/2.0*B[2] + 1.0/4.0 * mu2) * lambda_try
-                                      + ct_t0 + ct_t1) * Solidity;
+    double ct = ct_over_sigma_at(lambda_try) * Solidity;
     return flow_scale * ct / ( 2.0 * sqrt( mu2 + sqr(lambda_try) ) + 1e-15);
   };
 
@@ -480,10 +483,9 @@ void FGRotor::calc_flow_and_thrust( double theta_0, double Uw, double Ww,
   // the pole of c0 (lambda = 0) is cut there if the root lies before it, so the
   // inflow does not leap past its steady value onto the other branch; where c0
   // grows toward the pole the root lies past the step, which is then doubled.
-  double c_old = c0(nu);
+  const double step = -residual(nu);
   double lo = nu;
-  double hi = (nu - c_old) * decay + c_old;
-  const double step = hi - lo;
+  double hi = nu + step;
   if (step != 0.0) {
     if ((lambda_w - nu) * (lambda_w - hi) < 0.0 && residual(lambda_w) * step > 0.0)
       hi = lambda_w;
@@ -503,9 +505,7 @@ void FGRotor::calc_flow_and_thrust( double theta_0, double Uw, double Ww,
 
   lambda = lambda_w - nu; // /SH79/ eqn(25)
 
-  ct_l  = (1.0/2.0*B[2] + 1.0/4.0 * mu2) * lambda;
-
-  ct_over_sigma = (LiftCurveSlope/2.0)*(ct_l + ct_t0 + ct_t1); // /SH79/ eqn(27)
+  const double ct_over_sigma = ct_over_sigma_at(lambda);
 
   Thrust = BladeNum*BladeChord*Radius*rho*sqr(Omega*Radius) * ct_over_sigma;
 

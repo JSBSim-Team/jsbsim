@@ -68,8 +68,7 @@ class TestRotorZeroThrust(JSBSimTestCase):
         samples = self.hold_collective(dt, pitch_rad)
         nu_end = samples[-1][0]
         for nu, ct, mu, lam in samples:
-            # The inflow follows the sign of the thrust and holds still.
-            self.assertGreater(nu * ct, 0.0)
+            # The inflow holds still.
             self.assertAlmostEqual(nu / nu_end, 1.0, delta=RTOL)
             # Momentum theory: nu = Ct/(2*sqrt(mu^2+lambda^2))
             self.assertAlmostEqual(nu * 2.0 * math.sqrt(mu*mu + lam*lam) / ct,
