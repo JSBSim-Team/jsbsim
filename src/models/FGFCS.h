@@ -590,6 +590,7 @@ private:
 
   typedef std::vector <FGFCSChannel*> Channels;
   Channels SystemChannels;
+  void InitializeControls(void);
   void bind(void);
   void bindThrottle(unsigned int);
   void Debug(int from) override;
