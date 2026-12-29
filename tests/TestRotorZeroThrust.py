@@ -31,6 +31,8 @@ ZERO_THRUST_PITCH_RAD = -0.75 * TWIST_RAD
 PITCH_OFFSET_RAD = math.radians(0.01)
 SETTLE_TIME_S = 10.0  # the inflow lag of the ah1s rotor is 0.09 s
 WINDOW_S = 1.0
+# Chosen: far below the 2.7e-8 at a pitch PITCH_OFFSET_RAD away
+ZERO_THRUST_CT = 1e-9
 RTOL = 1e-4
 
 
@@ -89,5 +91,11 @@ class TestRotorZeroThrust(JSBSimTestCase):
         nu = self.check_time_step_independence(ZERO_THRUST_PITCH_RAD
                                                - PITCH_OFFSET_RAD)
         self.assertLess(nu, 0.0)
+
+    def test_at_zero_thrust(self):
+        for dt in (1/120, 1/1000):
+            for _, ct, _, _ in self.hold_collective(dt, ZERO_THRUST_PITCH_RAD):
+                # Not a number fails too.
+                self.assertLess(abs(ct), ZERO_THRUST_CT)
 
 RunTest(TestRotorZeroThrust)

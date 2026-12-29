@@ -337,7 +337,7 @@ private:
   void calc_flow_and_thrust(double theta_0, double Uw, double Ww, double flow_scale = 1.0);
   void calc_coning_angle(double theta_0);
   void calc_flapping_angles(double theta_0, const FGColumnVector3 &pqr_fus_w);
-  void calc_drag_and_side_forces(double theta_0);
+  void calc_drag_and_side_forces(double theta_0, const FGColumnVector3 &pqr_fus_w);
   void calc_torque(double theta_0);
   void calc_downwash_angles();
 
@@ -405,7 +405,7 @@ private:
   double Omega;          // must be > 0
   double beta_orient;    // rotor orientation angle (rad)
   double a0;             // coning angle (rad)
-  double a_1, b_1, a_dw; // flapping angles
+  double a_1, b_1; // flapping angles
   double a1s, b1s;       // cyclic flapping relative to shaft axes, /SH79/ eqn(43)
   double H_drag, J_side; // Forces
 

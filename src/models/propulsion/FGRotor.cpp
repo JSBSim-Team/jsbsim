@@ -240,7 +240,7 @@ void FGRotor::InitDynamics(void)
 {
   RPM = Omega = 0.0;
   beta_orient = 0.0;
-  a0 = a_1 = b_1 = a_dw = 0.0;
+  a0 = a_1 = b_1 = 0.0;
   a1s = b1s = 0.0;
   H_drag = J_side = Torque = C_T = 0.0;
   lambda = -0.001; mu = 0.0; nu = 0.001; v_induced = 0.0;
@@ -555,13 +555,6 @@ void FGRotor::calc_flapping_angles(double theta_0, const FGColumnVector3 &pqr_fu
                                - 16.0 * pqr_fus_w(eP)/(lock_gamma*Omega)
                              );
 
-  // used in  force calc
-  a_dw = 1.0/(1.0 - mu2_2) * (
-                                 (2.0*lambda + (8.0/3.0)*t075)*mu
-                               - 24.0 * pqr_fus_w(eQ)/(lock_gamma*Omega)
-                                 * ( 1.0 - ( 0.29 * t075 / (C_T/Solidity) ) )
-                             );
-
   return;
 }
 
@@ -569,12 +562,22 @@ void FGRotor::calc_flapping_angles(double theta_0, const FGColumnVector3 &pqr_fu
 
 // /SH79/ eqn(38,39)
 
-void FGRotor::calc_drag_and_side_forces(double theta_0)
+void FGRotor::calc_drag_and_side_forces(double theta_0, const FGColumnVector3 &pqr_fus_w)
 {
   double cy_over_sigma;
   double t075 = theta_0 + 0.75 * BladeTwist;
+  double lock_gamma = LockNumberByRho * rho;
+  double force_scale = BladeNum * BladeChord * Radius * rho * sqr(Omega*Radius);
 
-  H_drag = Thrust * a_dw;
+  // The thrust times the tilt of its vector,
+  //   ((2*lambda + 8/3*t075)*mu - 24*q/(gamma*Omega) * (1 - 0.29*t075/(C_T/Solidity)))
+  //   / (1 - mu^2/2)
+  // with the thrust multiplied in, since C_T is zero at zero thrust.
+  H_drag = 1.0/(1.0 - sqr(mu)/2.0) * (
+                                 Thrust * (2.0*lambda + (8.0/3.0)*t075)*mu
+                               - 24.0 * pqr_fus_w(eQ)/(lock_gamma*Omega)
+                                 * ( Thrust - 0.29 * t075 * force_scale )
+                             );
 
   cy_over_sigma = (
                       0.75*b_1*lambda - 1.5*a0*mu*lambda + 0.25*a_1*b_1*mu
@@ -583,7 +586,7 @@ void FGRotor::calc_drag_and_side_forces(double theta_0)
                   );
   cy_over_sigma *= LiftCurveSlope/2.0;
 
-  J_side = BladeNum * BladeChord * Radius * rho * sqr(Omega*Radius) * cy_over_sigma;
+  J_side = force_scale * cy_over_sigma;
 
   return;
 }
@@ -721,7 +724,7 @@ void FGRotor::CalcRotorState(void)
 
   calc_flapping_angles(theta_col, avFus_ca);
 
-  calc_drag_and_side_forces(theta_col);
+  calc_drag_and_side_forces(theta_col, avFus_ca);
 
   calc_torque(theta_col);
 
