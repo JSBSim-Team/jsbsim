@@ -532,6 +532,12 @@ class TestInitialConditions(JSBSimTestCase):
         # Missing IC file referenced by script
         fdm = self.create_fdm()
         self.assertFalse(fdm.load_script(script_path))
+
+        # A rejected script must not stop a later run at its end time.
+        self.assertTrue(fdm.load_ic('reset00.xml', True))
+        self.assertTrue(fdm.run_ic())
+        ExecuteUntil(fdm, 1.1)
+        self.assertGreater(fdm.get_sim_time(), 1.1)
         self.delete_fdm()
 
         # Non-<initialize> root element via script override and direct load_ic
