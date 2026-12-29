@@ -81,4 +81,46 @@ class TestTurboProp(JSBSimTestCase):
         self.longMessage = True
         self.assertEqual(len(diff), 0, msg='\n'+diff.to_string())
 
+    def testReset(self):
+        # Check that a reset stops the engine and cools it down so that the same
+        # start sequence gives the same results before and after a reset.
+        outputs = [f'propulsion/engine/{name}'
+                   for name in ('n1', 'itt-c', 'engtemp-c', 'power-hp',
+                                'combustion_efficiency')]
+        fdm = self.create_fdm()
+        fdm.load_model('DHC6')
+        fdm.run_ic()
+
+        def start_engine():
+            history = []
+            fdm.run()
+            fdm['propulsion/starter_cmd'] = 1
+            while fdm.get_sim_time() < 30.0:
+                # Open the fuel once the starter has brought N1 above 15%
+                if fdm['propulsion/engine/n1'] > 15.5:
+                    fdm['propulsion/cutoff_cmd'] = 0
+                fdm.run()
+                history.append([fdm[name] for name in outputs])
+            self.assertEqual(fdm['propulsion/engine/set-running'], 1.0)
+            return history
+
+        ref = start_engine()
+        fdm.reset_to_initial_conditions(0)
+        self.assertEqual(fdm['propulsion/engine/n1'], 0.0)
+        current = start_engine()
+        self.assertEqual(len(current), len(ref))
+        for step, (state, ref_state) in enumerate(zip(current, ref)):
+            for name, value, ref_value in zip(outputs, state, ref_state):
+                self.assertAlmostEqual(value, ref_value, delta=1E-4,
+                                       msg=f'{name} at step {step}')
+
+        # The engine does not start without the starter, hence neither does it
+        # after a reset.
+        fdm.reset_to_initial_conditions(0)
+        fdm.run()
+        fdm['propulsion/cutoff_cmd'] = 0
+        while fdm.get_sim_time() < 5.0:
+            fdm.run()
+            self.assertEqual(fdm['propulsion/engine/set-running'], 0.0)
+
 RunTest(TestTurboProp)

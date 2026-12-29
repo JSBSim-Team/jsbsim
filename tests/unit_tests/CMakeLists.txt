@@ -20,6 +20,9 @@ set(UNIT_TESTS FGColumnVector3Test
                FGAtmosphereTest
                FGAuxiliaryTest
                FGExternalReactionsTest
+               FGFCSComponentTest
+               FGTankTest
+               FGPropulsionTest
                FGMSISTest
                FGLogTest)
 

@@ -282,6 +282,7 @@ protected:
   /// @param quiet Don't display the message if set to true
   double ValidateTemperature(double t, const std::string& msg, bool quiet=false) const;
 
+public:
   /// @name ISA constants
   //@{
   /// Universal gas constant - ft*lbf/R/mol
@@ -296,7 +297,13 @@ protected:
   static constexpr double g0 = 9.80665 / fttom;
   /// Specific gas constant for air - ft*lbf/slug/R
   static constexpr double Reng0 = Rstar / Mair;
+  /// Heat capacities ratio
+  static constexpr double gamma_air = 1.4;
+  /// Heat capacity at constant volume - ft*lbf/R/mol
+  static constexpr double Cv_star = Rstar / (gamma_air - 1.0);
   //@}
+
+protected:
 
   double Reng = Reng0;
 

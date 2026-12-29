@@ -87,8 +87,8 @@ CLASS DOCUMENTATION
   <maxthrust unit="{LBS | N}"> {number} </maxthrust>
   <bypassratio> {number} </bypassratio>
   <bleed> {number} </bleed>
-  <tsfc> {number} </tsfc>
-  <atsfc> {number} </atsfc>
+  <tsfc> {number | function } </tsfc>
+  <atsfc> {number | function } </atsfc>
   <ignitionn1> {number} </ignitionn1>
   <ignitionn2> {number} </ignitionn2>
   <idlen1> {number} </idlen1>
@@ -106,6 +106,16 @@ CLASS DOCUMENTATION
   <injected> {0 | 1} </injected>
   <injection-time> {number} </injection-time>
   <disable-windmill> {0 | 1}</disable-windmill>
+
+  <function name="IdleThrust"> {function contents} </function>
+  <function name="MilThrust"> {function contents} </function>
+  <function name="AugThrust"> {function contents} </function>
+  <function name="Injection"> {function contents} </function>
+  <function name="N1SpoolUp"> {function contents} </function>
+  <function name="N1SpoolDown"> {function contents} </function>
+  <function name="N2SpoolUp"> {function contents} </function>
+  <function name="N2SpoolDown"> {function contents} </function>
+
  </turbine_engine>
 @endcode
 
@@ -116,8 +126,8 @@ CLASS DOCUMENTATION
   maxthrust   - Afterburning thrust, static, at sea level.
   bypassratio - Ratio of bypass air flow to core air flow.
   bleed       - Thrust reduction factor due to losses (0.0 to 1.0).
-  tsfc        - Thrust-specific fuel consumption at cruise, lbm/hr/lbf
-  atsfc       - Afterburning TSFC, lbm/hr/lbf
+  tsfc        - Thrust-specific fuel consumption at cruise, lbm/hr/lbf, value or function
+  atsfc       - Afterburning TSFC, lbm/hr/lbf, value or function
   ignitionn1  - Fan rotor rpm (% of max) while starting
   ignitionn2  - Core rotor rpm (% of max) while starting
   idlen1      - Fan rotor rpm (% of max) at idle
@@ -144,6 +154,15 @@ CLASS DOCUMENTATION
   InjN1increment - % increase in N1 when injection is taking place
   InjN2increment - % increase in N2 when injection is taking place
   disable-windmill - flag that disables engine windmilling when off if true
+
+  IdleThrust - function that returns the fraction of milthrust attribute that is idle thrust.
+  MilThrust - function that returns the fraction of milthrust attribute that is military thrust.
+  AugThrust - function that returns the fraction of maxthrust attribute that is afterburning thrust.
+  Injection - function that returns the fraction increase in thrust due to water injection.
+  N1SpoolUp - function that returns delta N1 per second for N1 increase. If not specified then a default value is calculated based on the bypass ratio.
+  N1SpoolDown - function that returns delta N1 per second for N1 decrease. If not specified then a default value is calculated based on the bypass ratio.
+  N2SpoolUp - function that returns delta N2 per second for N2 increase. If not specified then a default value is calculated based on the bypass ratio.
+  N2SpoolDown - function that returns delta N2 per second for N2 decrease. If not specified then a default value is calculated based on the bypass ratio.
 </pre>
 
 <h3>NOTES:</h3>

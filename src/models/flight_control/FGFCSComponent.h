@@ -81,7 +81,7 @@ CLASS DOCUMENTATION
 CLASS DECLARATION
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%*/
 
-class FGFCSComponent : public FGJSBBase
+class JSBSIM_API FGFCSComponent : public FGJSBBase
 {
 public:
   /// Constructor

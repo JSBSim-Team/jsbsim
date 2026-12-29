@@ -40,6 +40,7 @@ INCLUDES
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%*/
 
 #include "FGJSBBase.h"
+#include "models/FGAtmosphere.h"
 #include "math/FGColumnVector3.h"
 #include "models/propulsion/FGForce.h"
 #include "math/FGFunction.h"
@@ -260,10 +261,8 @@ private:
   void Debug(int from);
 
   /* Constants. */
-  const static double R;          // [lbs ft/(mol Rankine)]
-  const static double M_air;      // [slug/mol]
-  const static double M_hydrogen; // [slug/mol]
-  const static double M_helium;   // [slug/mol]
+  static constexpr double M_hydrogen = 2.01588 * kgtoslug / 1000.0; // [slug/mol], 2.01588 g/mol (NIST)
+  static constexpr double M_helium = 4.002602 * kgtoslug / 1000.0;  // [slug/mol], 4.002602 g/mol (NIST)
 
   double M_gas() {                // [slug/mol]
     switch (Type) {
@@ -272,9 +271,9 @@ private:
     case ttHELIUM:
       return M_helium;
     case ttAIR:
-      return M_air;
+      return FGAtmosphere::Mair;
     default:
-      return M_air;
+      return FGAtmosphere::Mair;
     }
   }
 
@@ -320,7 +319,7 @@ public:
 
   /** Get the current mass of the ballonets
       @return mass in slug. */
-  double GetMass(void) const {return Contents * M_air;}
+  double GetMass(void) const {return Contents * FGAtmosphere::Mair;}
 
   /** Get the moments of inertia of the ballonet
       @return moments of inertia matrix in the body frame in
@@ -361,11 +360,6 @@ private:
 
   std::shared_ptr<FGMassBalance> MassBalance;
   void Debug(int from);
-
-  /* Constants. */
-  const static double R;          // [lbs ft/(mol Rankine)]
-  const static double M_air;      // [slug/mol]
-  const static double Cv_air;     // [??]
 };
 }
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
