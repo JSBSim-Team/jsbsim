@@ -1,5 +1,6 @@
 # Declare the tests to CTest so that they can be executed by 'make test'
 set(PYTHON_TESTS ResetOutputFiles
+                 TestOutputSocketName
                  TestICOverride
                  RunCheckCases
                  TestModelLoading
@@ -20,11 +21,13 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestCosineGust
                  TestTurbulenceGustStop
                  TestTurbulenceTustin
+                 TestTurbulenceWindAxes
                  TestScriptOutput
                  CheckSimTimeReset
                  TestHoldDown
                  CheckTrim
                  TestChannelRate
+                 TestC310WingLeveler
                  TestWaypoint
                  TestSuspend
                  TestLGearSteer
@@ -60,6 +63,7 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestThrusterReset
                  TestMassChangeOnGround
                  TestBrushlessDCMotor
+                 TestTumblingBody
                  TestRotorGroundEffect
                  TestRotorZeroThrust)
 

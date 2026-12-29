@@ -157,7 +157,6 @@ bool FGTurboProp::Load(FGFDMExec* exec, Element *el)
 
   delay=1;
   N1_factor = MaxN1 - IdleN1;
-  OilTemp_degK = in.TAT_c + 273.0;
 
   // default table based on '9.333 - (N1)/12.0' approximation
   // gives 430%Fuel at 60%N1
@@ -173,6 +172,25 @@ bool FGTurboProp::Load(FGFDMExec* exec, Element *el)
 
   bindmodel(PropertyManager.get());
   return true;
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+void FGTurboProp::ResetToIC(void)
+{
+  FGEngine::ResetToIC();
+
+  N1 = HP = 0.0;
+  ThrottlePos = OldThrottle = 0.0;
+  CombustionEfficiency = 1.0;
+  Reversed = Ielu_intervent = EngStarting = false;
+  Cutoff = GeneratorPower = true;
+  Condition = 0;
+  StartTime = -1;
+  phase = tpOff;
+  Eng_ITT_degC = Eng_Temperature = in.TAT_c;
+  OilTemp_degK = in.TAT_c + 273.0;
+  OilPressure_psi = 0.0;
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -464,27 +482,15 @@ double FGTurboProp::ExpSeek(double *var, double target, double accel_tau, double
 void FGTurboProp::SetDefaults(void)
 {
 //  Name = "Not defined";
-  N1 = 0.0;
-  HP = 0.0;
   Type = etTurboprop;
   IdleN1 = 30.0;
   MaxN1 = 100.0;
-  Reversed = false;
-  Cutoff = true;
-  phase = tpOff;
-  Eng_ITT_degC = 0.0;
-
-  GeneratorPower=true;
-  Condition = 0;
-  Ielu_intervent=false;
 
   Idle_Max_Delay = 1.0;
 
-  ThrottlePos = OldThrottle = 0.0;
   ITT_Delay = 0.05;
   ReverseMaxPower = 0.0;
   BetaRangeThrottleEnd = 0.0;
-  CombustionEfficiency = 1.0;
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

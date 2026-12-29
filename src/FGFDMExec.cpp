@@ -437,6 +437,8 @@ void FGFDMExec::LoadInputs(unsigned int idx)
   case ePropagate:
     Propagate->in.vPQRidot     = Accelerations->GetPQRidot();
     Propagate->in.vUVWidot     = Accelerations->GetUVWidot();
+    Propagate->in.J            = MassBalance->GetJ();
+    Propagate->in.Moment       = Accelerations->GetMoments();
     Propagate->in.DeltaT       = dT;
     break;
   case eInput:
@@ -450,7 +452,6 @@ void FGFDMExec::LoadInputs(unsigned int idx)
     Atmosphere->in.LongitudeDeg    = Propagate->GetLongitudeDeg();
     break;
   case eWinds:
-    Winds->in.AltitudeASL      = Propagate->GetAltitudeASL();
     Winds->in.DistanceAGL      = Propagate->GetDistanceAGL();
     Winds->in.Tl2b             = Propagate->GetTl2b();
     Winds->in.Tw2b             = Auxiliary->GetTw2b();
@@ -631,6 +632,14 @@ void FGFDMExec::LoadModelConstants(void)
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+void FGFDMExec::InitializeSteadyState(void)
+{
+  LoadInputs(ePropagate);
+  Propagate->InitializeDerivatives();
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 // This call will cause the sim time to reset to 0.0
 
 bool FGFDMExec::RunIC(void)
@@ -642,7 +651,7 @@ bool FGFDMExec::RunIC(void)
   Models[eOutput]->InitModel();
 
   Run();
-  Propagate->InitializeDerivatives();
+  InitializeSteadyState();
   ResumeIntegration(); // Restores the integration rate to what it was.
 
   if (debug_lvl > 0) {
@@ -707,11 +716,8 @@ void FGFDMExec::SetHoldDown(bool hd)
 {
   HoldDown = hd;
   Accelerations->SetHoldDown(hd);
-  if (hd) {
-    Propagate->in.vPQRidot = Accelerations->GetPQRidot();
-    Propagate->in.vUVWidot = Accelerations->GetUVWidot();
-  }
   Propagate->SetHoldDown(hd);
+  if (hd) InitializeSteadyState();
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

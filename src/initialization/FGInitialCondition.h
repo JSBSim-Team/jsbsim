@@ -452,7 +452,7 @@ public:
   void SetWindMagKtsIC(double mag);
 
   /** Sets the initial wind direction.
-      @param dir Initial direction wind is coming from in degrees */
+      @param dir Initial direction the wind is blowing towards (in degrees) */
   void SetWindDirDegIC(double dir);
 
   /** Sets the initial headwind velocity.
@@ -512,7 +512,7 @@ public:
   double GetWindMagFpsIC(void) const;
 
   /** Gets the initial wind direction.
-      @return Initial wind direction in feet/second */
+      @return Initial direction the wind is blowing towards (in degrees) */
   double GetWindDirDegIC(void) const;
 
   /** Gets the initial climb rate.

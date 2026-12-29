@@ -486,6 +486,11 @@ static void mdlInitializeConditions(SimStruct *S)
     FGXMLFileRead XMLFileRead;
     Element* document = XMLFileRead.LoadXMLDocument(SGPath(io_config_file));
 
+    // Make sure that the document is valid
+    if (!document) {
+        ssSetErrorStatus(S, "Input/Output configuration file cannot be read.\n");
+    }
+
     // Add input properties JSBSim should take in.
     int i;
     std::string prop;

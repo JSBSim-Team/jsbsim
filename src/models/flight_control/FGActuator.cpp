@@ -175,18 +175,8 @@ bool FGActuator::Run(void )
 
   Clip();
 
-  if (clip) {
-    double clipmax = ClipMax->GetValue();
-    saturated = false;
-
-    if (Output >= clipmax && clipmax != 0)
-      saturated = true;
-    else{
-      double clipmin = ClipMin->GetValue();
-      if (Output <= clipmin && clipmin != 0)
-        saturated = true;
-    }
-  }
+  if (clip)
+    saturated = (Output >= ClipMax->GetValue()) || (Output <= ClipMin->GetValue());
 
   SetOutput();
 

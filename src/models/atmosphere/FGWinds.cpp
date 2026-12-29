@@ -148,14 +148,18 @@ bool FGWinds::Run(bool Holding)
   if (FGModel::Run(Holding)) return true;
   if (Holding) return false;
 
-  Turbulence(in.AltitudeASL);
+  // psiw (Wind heading) is the direction the wind is blowing towards
+  if (vWindNED(eX) == 0 && vWindNED(eY) == 0)
+    psiw = 0.0;
+  else {
+    psiw = atan2(vWindNED(eY), vWindNED(eX));
+    if (psiw < 0) psiw += 2 * M_PI;
+  }
+
+  Turbulence(in.DistanceAGL);
   if (oneMinusCosineGust.gustProfile.Running) CosineGust();
 
   vTotalWindNED = vWindNED + vGustNED + vCosineGust + vTurbulenceNED;
-
-   // psiw (Wind heading) is the direction the wind is blowing towards
-  if (vWindNED(eX) != 0.0) psiw = atan2( vWindNED(eY), vWindNED(eX) );
-  if (psiw < 0) psiw += 2*M_PI;
 
   Debug(2);
   return false;
@@ -273,7 +277,7 @@ void FGWinds::Turbulence(double h)
     // Turbulence model according to MIL-F-8785C (Flying Qualities of Piloted Aircraft)
     double b_w = in.wingspan, L_u, L_w, sig_u, sig_w;
 
-      if (b_w == 0.) b_w = 30.;
+    if (b_w == 0.) b_w = 30.;
 
     // clip height functions at 10 ft
     if (h <= 10.) h = 10;
@@ -359,14 +363,15 @@ void FGWinds::Turbulence(double h)
       xi_r = (1 - T_V/tau_r)  *xi_r_km1 + M_PI/3/b_w*(xi_v - xi_v_km1);  // eq. (35)
     }
 
-    // rotate by wind azimuth and assign the velocities
+    // rotate by wind azimuth and assign the velocities,
+    // psiw is the direction the wind is blowing towards
     double cospsi = cos(psiw), sinpsi = sin(psiw);
-    vTurbulenceNED(eNorth) =  cospsi*xi_u + sinpsi*xi_v;
-    vTurbulenceNED(eEast) = -sinpsi*xi_u + cospsi*xi_v;
-    vTurbulenceNED(eDown) = xi_w;
+    vTurbulenceNED(eNorth) = cospsi*xi_u - sinpsi*xi_v;
+    vTurbulenceNED(eEast)  = sinpsi*xi_u + cospsi*xi_v;
+    vTurbulenceNED(eDown)  = xi_w;
 
-    vTurbPQR(eP) =  cospsi*xi_p + sinpsi*xi_q;
-    vTurbPQR(eQ) = -sinpsi*xi_p + cospsi*xi_q;
+    vTurbPQR(eP) = cospsi*xi_p - sinpsi*xi_q;
+    vTurbPQR(eQ) = sinpsi*xi_p + cospsi*xi_q;
     vTurbPQR(eR) = xi_r;
 
     // vTurbPQR is in the body fixed frame, not NED

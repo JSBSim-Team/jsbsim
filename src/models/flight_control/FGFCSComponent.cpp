@@ -255,11 +255,11 @@ void FGFCSComponent::Delay(void)
     std::fill(output_array.begin(), output_array.end(), Output);
   }
   else {
+    double delayed = output_array[index];
     output_array[index] = Output;
-    if ((unsigned int)index == delay-1) index = 0;
-    else index++;
-    Output = output_array[index];
-  }
+    index = (index + 1) % delay;
+    Output = delayed;
+ }
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
