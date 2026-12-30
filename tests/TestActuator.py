@@ -619,7 +619,9 @@ class TestActuator(JSBSimTestCase):
         dt = (clipmax - clipmid)/rate_limit
         while fdm['simulation/sim-time-sec'] <= t+dt:
             fdm.run()
-            self.assertAlmostEqual(fdm[self.output_prop], clipmid)
+
+        # Check the actuator has moved to the new position.
+        self.assertAlmostEqual(fdm[self.output_prop], clipmid)
 
     # Test that fail hardover fails to clipto's min/max based on current position
     # relative to the midpoint of the clipto range.
