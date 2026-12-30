@@ -152,7 +152,7 @@ bool FGActuator::Run(void )
   if (fail_hardover) {
     // Check clip mid-point to determine which direction to fail over to.
     if (Input < (ClipMax->GetValue() + ClipMin->GetValue()) / 2.0)
-      Output = ClipMin->GetValue();
+      Input = ClipMin->GetValue();
     else
       Input = ClipMax->GetValue();
   }
