@@ -571,13 +571,16 @@ class TestActuator(JSBSimTestCase):
 
     # Regression test for the bug reported in issue #200
     # JSBSim crashes when "fail hardover" is set while no <clipto> element is
-    # specified.
+    # specified. Test that no crash occurs and that "fail hardover" is ignored
+    # in this case and actuator stays in it's current position.
     def test_failhardover_without_clipto(self):
         tree, flight_control_element, actuator_element = self.prepare_actuator()
         rate_limit = float(actuator_element.find('rate_limit').text)
         fail_hardover = actuator_element.attrib['name']+"/malfunction/fail_hardover"
         clipto = actuator_element.find('clipto')
         clipmax = float(clipto.find('max').text)
+        clipmin = float(clipto.find('min').text)
+        clipmid = (clipmax + clipmin) / 2.0
         actuator_element.remove(clipto)
         output_file = os.path.join('aircraft', self.aircraft_name,
                                    self.aircraft_name+'.xml')
@@ -588,7 +591,8 @@ class TestActuator(JSBSimTestCase):
         fdm.load_script(self.script_path)
         fdm.run_ic()
 
-        # Displace the actuator in the maximum position.
+        # Displace the actuator to the maximum position.
+        # Assumes the current position is 0.
         fdm[self.input_prop] = clipmax
         t = fdm['simulation/sim-time-sec']
         dt = clipmax/rate_limit
@@ -605,17 +609,85 @@ class TestActuator(JSBSimTestCase):
         while fdm['simulation/sim-time-sec'] <= t+dt:
             fdm.run()
 
-        # Check the actuator is failed in neutral position
-        self.assertAlmostEqual(fdm[self.output_prop], 0.0)
+        # Check the actuator remains in position
+        self.assertAlmostEqual(fdm[self.output_prop], clipmax)
 
-        # Check that setting an input different from the neutral position does
-        # not result in a modification of the actuator position.
-        fdm[self.input_prop] = clipmax
+        # Check that setting a new input works, i.e. that the
+        # hard over request was ignored.
+        fdm[self.input_prop] = clipmid
         t = fdm['simulation/sim-time-sec']
-        dt = clipmax/rate_limit
+        dt = (clipmax - clipmid)/rate_limit
         while fdm['simulation/sim-time-sec'] <= t+dt:
             fdm.run()
-            self.assertAlmostEqual(fdm[self.output_prop], 0.0)
+            self.assertAlmostEqual(fdm[self.output_prop], clipmid)
+
+    # Test that fail hardover fails to clipto's min/max based on current position
+    # relative to the midpoint of the clipto range.
+    def test_failhardover_midpoint(self):
+        tree, flight_control_element, actuator_element = self.prepare_actuator()
+        rate_limit = float(actuator_element.find('rate_limit').text)
+        fail_hardover = actuator_element.attrib['name']+"/malfunction/fail_hardover"
+        clipto = actuator_element.find('clipto')
+        clipmax = float(clipto.find('max').text)
+        clipmin = float(clipto.find('min').text)
+        clipmid = (clipmax + clipmin) / 2.0
+        output_file = os.path.join('aircraft', self.aircraft_name,
+                                   self.aircraft_name+'.xml')
+        tree.write(output_file)
+
+        fdm = self.create_fdm()
+        fdm.set_aircraft_path('aircraft')
+        fdm.load_script(self.script_path)
+        fdm.run_ic()
+
+        # Displace the actuator to midpoint position.
+        target_position = (clipmax - clipmid)/2 + clipmid
+        target_range = target_position - fdm[self.input_prop]
+        fdm[self.input_prop] = target_position
+        t = fdm['simulation/sim-time-sec']
+        dt = abs(target_range)/rate_limit
+        while fdm['simulation/sim-time-sec'] <= t+dt:
+            fdm.run()
+
+        # Check the target position has been reached.
+        self.assertAlmostEqual(fdm[self.output_prop], target_position)
+
+        # Trigger "fail hardover", should fail over to clipmax since 
+        # current position is above midpoint.
+        fdm[fail_hardover] = 1.0
+        target_range = clipmax - fdm[self.input_prop]
+        t = fdm['simulation/sim-time-sec']
+        dt = abs(target_range)/rate_limit
+        while fdm['simulation/sim-time-sec'] <= t+dt:
+            fdm.run()
+
+        # Check the actuator has failed over to clipmax.
+        self.assertAlmostEqual(fdm[self.output_prop], clipmax)
+
+        # Reset fail hardover
+        fdm[fail_hardover] = 0
+        fdm.run()
+
+        # Now displace the actuator to below the midpoint position
+        target_position = (clipmid - clipmin)/2 + clipmin
+        target_range = target_position - fdm[self.input_prop]
+        fdm[self.input_prop] = target_position
+        t = fdm['simulation/sim-time-sec']
+        dt = abs(target_range)/rate_limit
+        while fdm['simulation/sim-time-sec'] <= t+dt:
+            fdm.run()
+
+        # Trigger "fail hardover" again, should fail over to clipmin since 
+        # current position is below midpoint.
+        fdm[fail_hardover] = 1.0
+        target_range = fdm[self.input_prop] - clipmin
+        t = fdm['simulation/sim-time-sec']
+        dt = abs(target_range)/rate_limit
+        while fdm['simulation/sim-time-sec'] <= t+2*dt:
+            fdm.run()
+
+        # Check the actuator has failed over to clipmin
+        self.assertAlmostEqual(fdm[self.output_prop], clipmin)
 
 
 # Guard against multiprocessing's spawn/forkserver methods re-importing this

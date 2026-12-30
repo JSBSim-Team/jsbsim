@@ -143,7 +143,11 @@ public:
       will flow through the lag, hysteresis, and rate limiting
       functions if those are activated. */
   void SetFailZero(bool set) {fail_zero = set;}
-  void SetFailHardover(bool set) {fail_hardover = set;}
+  /** This function fails the actuator over to the min or max value of
+      the clipto element based on the current position relative to the
+      mid-point of the clip bounds. If no clipto element is defined
+      then an error message is logged. */
+  void SetFailHardover(bool set);
   void SetFailStuck(bool set) {fail_stuck = set;}
 
   bool GetFailZero(void) const {return fail_zero;}

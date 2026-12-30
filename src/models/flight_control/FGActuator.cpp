@@ -149,7 +149,13 @@ bool FGActuator::Run(void )
   if( fcs->GetTrimStatus() ) initialized = 0;
 
   if (fail_zero) Input = 0;
-  if (fail_hardover) Input = Input < 0.0 ? ClipMin->GetValue() : ClipMax->GetValue();
+  if (fail_hardover) {
+    // Check clip mid-point to determine which direction to fail over to.
+    if (Input < (ClipMax->GetValue() + ClipMin->GetValue()) / 2.0)
+      Output = ClipMin->GetValue();
+    else
+      Input = ClipMax->GetValue();
+  }
 
   Output = Input; // Perfect actuator. At this point, if no failures are present
                   // and no subsequent lag, limiting, etc. is done, the output
@@ -300,6 +306,19 @@ void FGActuator::InitializeLagCoefficients()
   double denom = 2.00 + dt * lagVal;
   ca = dt * lagVal / denom;
   cb = (2.00 - dt * lagVal) / denom;
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+void FGActuator::SetFailHardover(bool set)
+{
+  // clipto element must be defined
+  if (clip)
+    fail_hardover = set;
+  else {
+    FGLogging log(LogLevel::ERROR);
+    log << "FGActuator::SetFailHardover: cannot set fail_hardover because no clipto element is defined for actuator " << Name << "\n";
+  }
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
