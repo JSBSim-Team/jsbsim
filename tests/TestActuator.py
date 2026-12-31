@@ -347,7 +347,9 @@ class TestActuator(JSBSimTestCase):
         self.assertTrue(fdm[self.saturated_prop])
         self.assertAlmostEqual(fdm[self.output_prop], clipmax)
 
-        fdm[self.input_prop] = -1E-6
+        # Hardover enabled, set actuator just below clip midpoint, 
+        # confirm it hardovers to clipmin.
+        fdm[self.input_prop] = (clipmin + clipmax)/2.0 - 1E-6
         dt = (clipmax-clipmin)/rate_limit
         t = fdm['simulation/sim-time-sec']
         while fdm['simulation/sim-time-sec'] <= t+dt:
