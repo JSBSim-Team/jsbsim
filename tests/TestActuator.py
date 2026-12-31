@@ -286,6 +286,8 @@ class TestActuator(JSBSimTestCase):
         fdm.load_script(self.script_path)
         fdm.run_ic()
 
+        clipmid = (clipmax + clipmin) / 2.0
+
         fdm[self.input_prop] = 2.0*clipmax
         dt = clipmax/rate_limit
         while fdm['simulation/sim-time-sec'] <= dt:
@@ -322,7 +324,7 @@ class TestActuator(JSBSimTestCase):
             self.assertTrue(fdm[self.saturated_prop])
             self.assertAlmostEqual(fdm[self.output_prop], clipmin)
 
-        fdm[self.input_prop] = 1E-6
+        fdm[self.input_prop] = clipmid + 1E-6
         dt = (fdm[self.input_prop]-2.0*clipmin)/rate_limit
         t = fdm['simulation/sim-time-sec']
         while fdm['simulation/sim-time-sec'] <= t+2.0*dt:
@@ -349,7 +351,7 @@ class TestActuator(JSBSimTestCase):
 
         # Hardover enabled, set actuator just below clip midpoint, 
         # confirm it hardovers to clipmin.
-        fdm[self.input_prop] = (clipmin + clipmax)/2.0 - 1E-6
+        fdm[self.input_prop] = clipmid - 1E-6
         dt = (clipmax-clipmin)/rate_limit
         t = fdm['simulation/sim-time-sec']
         while fdm['simulation/sim-time-sec'] <= t+dt:
