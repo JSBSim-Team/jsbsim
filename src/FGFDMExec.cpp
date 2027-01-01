@@ -43,6 +43,7 @@ INCLUDES
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%*/
 
 #include <iomanip>
+#include <utility>
 
 #include "FGFDMExec.h"
 #include "models/atmosphere/FGStandardAtmosphere.h"
@@ -738,8 +739,13 @@ vector <string> FGFDMExec::EnumerateFDMs(void)
 bool FGFDMExec::LoadScript(const SGPath& script, double deltaT,
                            const SGPath& initfile)
 {
-  Script = std::make_shared<FGScript>(this);
-  return Script->LoadScript(GetFullPath(script), deltaT, initfile);
+  Script.reset();
+  auto newScript = std::make_shared<FGScript>(this);
+  if (!newScript->LoadScript(GetFullPath(script), deltaT, initfile))
+    return false;
+
+  Script = std::move(newScript);
+  return true;
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
