@@ -373,6 +373,9 @@ private:
   // frames Run skips.
   FGColumnVector3 vMoments;
 
+  // Reuse the contact solver workspace across steps on the ground.
+  std::vector<double> frictionMatrix, frictionRHS;
+
   bool gravTorque;
 
   void CalculatePQRdot(void);

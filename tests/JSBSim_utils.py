@@ -252,12 +252,12 @@ def RunTest(test):
 
 
 def isDataMatching(ref, other):
-    delta = np.abs(ref - other)
-    # Check the data are matching i.e. the time steps are the same between the
-    # two data sets and that their layouts are also the same (same number of
-    # lines & columns). If they are not, pandas will fill the missing data with
-    # NaNs. The check consists therefore in checking there are no NaNs.
-    return delta.notnull().any().any()
+    # Check the original axes before pandas can align missing samples by label.
+    # The callers compare numerical values separately, with their own tolerance.
+    return (ref.ndim == other.ndim and not ref.empty and
+            all(a.equals(b) for a, b in zip(ref.axes, other.axes)) and
+            np.isfinite(ref.to_numpy()).all() and
+            np.isfinite(other.to_numpy()).all())
 
 
 def FindDifferences(ref, other, tol):

@@ -67,6 +67,42 @@ class TestTurbulenceGustStop(JSBSimTestCase):
 
         self.checkBaselineWind()
 
+    def testCancelAndRestartCosineGust(self):
+        gust = 'atmosphere/cosine-gust/'
+        self.fdm[gust + 'X-velocity-ft_sec'] = 1
+        self.fdm[gust + 'magnitude-ft_sec'] = 10
+        self.fdm[gust + 'startup-duration-sec'] = 0.1
+        self.fdm[gust + 'start'] = 1
+        while self.fdm.get_sim_time() < 0.2:
+            self.fdm.run()
+        self.assertAlmostEqual(self.fdm['atmosphere/total-wind-north-fps'],
+                               self.BASELINE_WIND_NORTH + 10)
+
+        self.fdm[gust + 'start'] = 0
+        self.fdm.run()
+        self.checkBaselineWind()
+
+        # A new gust must start at time zero and use its own direction.
+        self.fdm[gust + 'X-velocity-ft_sec'] = 0
+        self.fdm[gust + 'Y-velocity-ft_sec'] = 1
+        self.fdm[gust + 'start'] = 1
+        self.fdm.run()
+        self.checkBaselineWind()
+        while self.fdm.get_sim_time() < 0.4:
+            self.fdm.run()
+        self.assertAlmostEqual(self.fdm['atmosphere/total-wind-east-fps'],
+                               self.BASELINE_WIND_EAST + 10)
+
+    def testInstantCosineGust(self):
+        gust = 'atmosphere/cosine-gust/'
+        self.fdm[gust + 'startup-duration-sec'] = 0
+        self.fdm[gust + 'X-velocity-ft_sec'] = 1
+        self.fdm[gust + 'magnitude-ft_sec'] = 10
+        self.fdm[gust + 'start'] = 1
+        self.fdm.run()
+        self.assertAlmostEqual(self.fdm['atmosphere/total-wind-north-fps'],
+                               self.BASELINE_WIND_NORTH + 10)
+
     def testGust(self):
         # Setup manual gust
         self.fdm["atmosphere/gust-north-fps"] = 7

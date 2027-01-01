@@ -24,6 +24,24 @@ from JSBSim_utils import JSBSimTestCase, RunTest
 
 
 class TestGndReactions(JSBSimTestCase):
+    def test_retract_loaded_gear(self):
+        fdm = self.create_fdm()
+        fdm.load_model('sgs126')
+        fdm['ic/h-agl-ft'] = 1.4
+        fdm['gear/gear-cmd-norm'] = 1
+        fdm['gear/gear-pos-norm'] = 1
+        fdm.run_ic()
+        self.assertTrue(fdm['gear/unit[0]/WOW'])
+        self.assertGreater(fdm['gear/unit[0]/compression-ft'], 0)
+
+        fdm['gear/gear-cmd-norm'] = 0
+        for _ in range(12):
+            fdm.run()
+        self.assertLess(fdm['gear/gear-pos-norm'], 0.99)
+        self.assertFalse(fdm['gear/unit[0]/WOW'])
+        self.assertEqual(fdm['gear/unit[0]/compression-ft'], 0)
+        self.assertFalse(fdm['gear/wow'])
+
     def test_centered_mass(self):
         fdm = self.create_fdm()
         fdm.set_aircraft_path(self.sandbox.path_to_jsbsim_file('tests'))

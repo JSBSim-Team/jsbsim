@@ -29,6 +29,35 @@ class TestTurbulenceTustin(JSBSimTestCase):
     # so 2*SIGMA_W bounds the whole run.
     SIGMA_W = 10.125  # ft/s
 
+    def testSuspendedIntegration(self):
+        fdm = self.create_fdm()
+        fdm.load_model('c172p')
+        fdm['ic/h-sl-ft'] = 2800
+        fdm['ic/vc-kts'] = 74
+        fdm['atmosphere/turbulence/milspec/severity'] = 4
+        fdm['atmosphere/turb-type'] = 4
+
+        # RunIC also evaluates the filters with a zero time step.
+        fdm.run_ic()
+        components = ['atmosphere/turb-' + axis + '-fps'
+                      for axis in ('north', 'east', 'down')]
+        components += ['atmosphere/' + axis + '-turb-rad_sec' for axis in 'pqr']
+        for prop in components:
+            self.assertEqual(fdm[prop], 0.0)
+
+        fdm.run()
+        before = [fdm[prop] for prop in components]
+        self.assertTrue(any(before))
+        fdm.suspend_integration()
+        fdm.run()
+        fdm.resume_integration()
+        self.assertEqual([fdm[prop] for prop in components], before)
+
+        fdm.run()
+        for prop in components:
+            self.assertTrue(math.isfinite(fdm[prop]))
+        self.assertNotEqual([fdm[prop] for prop in components], before)
+
     def testFreeFlightIntensity(self):
         for turb_type in (3, 4):  # Milspec, Tustin
             for dt in (1/120, 1/1000):

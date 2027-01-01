@@ -29,6 +29,15 @@ class TestOrbitCheckCase(JSBSimTestCase):
     def setUp(self):
         JSBSimTestCase.setUp(self, 'check_cases', 'orbit')
 
+    def testDataMatching(self):
+        ref = pd.DataFrame({'speed': [50., 51., 52.], 'height': [3., 2., 1.]})
+        self.assertTrue(isDataMatching(ref, ref + 1))
+        self.assertTrue(isDataMatching(ref.speed, ref.speed))
+        self.assertFalse(isDataMatching(ref, ref.iloc[:-1]))
+        self.assertFalse(isDataMatching(ref, ref[['height', 'speed']]))
+        self.assertFalse(isDataMatching(ref, ref.replace(51., float('nan'))))
+        self.assertFalse(isDataMatching(ref.speed, ref.speed.iloc[1:]))
+
     def testOrbitCheckCase(self):
         os.environ['JSBSIM_DEBUG'] = str(0)
         fdm = CreateFDM(self.sandbox)
