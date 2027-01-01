@@ -175,4 +175,62 @@ class TestTurbine(JSBSimTestCase):
                        self.defaultSpoolUp,
                        lambda n2Norm: self.fdm['propulsion/engine/n1']*self.dt/20.0)
 
+    def testWaterInjectionReset(self):
+        # Check that water injection gives the same results before and after a
+        # reset. No engine from the JSBSim library specifies <injection-time> so
+        # water injection is added to the engine of the F-16.
+        tree = et.parse(self.sandbox.path_to_jsbsim_file('aircraft', 'f16',
+                                                         'f16.xml'))
+        engine_element = tree.getroot().find('propulsion/engine')
+        engine_name = append_xml(engine_element.attrib['file'])
+        tree = et.parse(self.sandbox.path_to_jsbsim_file('engine',
+                                                         engine_name))
+        root = tree.getroot()
+        root.find('injected').text = '1'
+        for name, value in (('injection-time', '20.0'),
+                            ('injection-N1-inc', '3.0'),
+                            ('injection-N2-inc', '3.0')):
+            et.SubElement(root, name).text = value
+        injection = et.SubElement(root, 'function', name='Injection')
+        et.SubElement(injection, 'value').text = '1.2'
+        tree.write(engine_name)
+        shutil.copy(self.sandbox.path_to_jsbsim_file('engine', 'direct.xml'),
+                    '.')
+
+        fdm = CreateFDM(self.sandbox)
+        fdm.set_engine_path('.')
+        fdm.load_model('f16')
+        fdm['ic/h-sl-ft'] = 10000.
+        fdm['ic/vc-kts'] = 300.
+        fdm.run_ic()
+
+        outputs = [f'propulsion/engine/{name}'
+                   for name in ('n1', 'n2', 'thrust-lbs', 'InjWaterNorm')]
+
+        def inject_water():
+            fdm['propulsion/set-running'] = -1
+            fdm['fcs/throttle-cmd-norm'] = 0.9
+            while fdm.get_sim_time() < 10.0:
+                fdm.run()
+            dry_thrust = fdm['propulsion/engine/thrust-lbs']
+            fdm['propulsion/engine/injection_cmd'] = 1
+            history = []
+            while fdm.get_sim_time() < 15.0:
+                fdm.run()
+                history.append([fdm[name] for name in outputs])
+            self.assertGreater(fdm['propulsion/engine/thrust-lbs'],
+                               1.15*dry_thrust)
+            self.assertAlmostEqual(fdm['propulsion/engine/InjWaterNorm'], 0.75,
+                                   delta=1E-3)
+            return history
+
+        ref = inject_water()
+        fdm.reset_to_initial_conditions(0)
+        current = inject_water()
+        self.assertEqual(len(current), len(ref))
+        for step, (state, ref_state) in enumerate(zip(current, ref)):
+            for name, value, ref_value in zip(outputs, state, ref_state):
+                self.assertAlmostEqual(value/ref_value, 1.0, delta=1E-4,
+                                       msg=f'{name} at step {step}')
+
 RunTest(TestTurbine)

@@ -312,7 +312,7 @@ private:
   double correctedTSFC;
   double InjectionTimer;
   double InjectionTime;
-  double InjWaterNorm;
+  double InjWaterNorm, InitialInjWaterNorm;
   double InjN1increment;
   double InjN2increment;
 
