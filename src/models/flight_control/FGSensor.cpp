@@ -139,6 +139,7 @@ void FGSensor::ResetPastStates(void)
   FGFCSComponent::ResetPastStates();
 
   PreviousOutput = PreviousInput = Output = 0.0;
+  drift = 0.0;
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

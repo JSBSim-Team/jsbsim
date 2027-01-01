@@ -160,6 +160,16 @@ FGLinearActuator::~FGLinearActuator()
 
 // %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+void FGLinearActuator::ResetPastStates(void)
+{
+  FGFCSComponent::ResetPastStates();
+
+  inputLast = inputMem = previousLagInput = previousLagOutput = Output = 0.0;
+  direction = countSpin = 0;
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 bool FGLinearActuator::Run(void )
 {
   if (ptrSet && !ptrSet->IsConstant()) set = ptrSet->GetValue() >= 0.5;
