@@ -156,10 +156,14 @@ bool FGWinds::Run(bool Holding)
     if (psiw < 0) psiw += 2 * M_PI;
   }
 
-  Turbulence(in.DistanceAGL);
-  if (oneMinusCosineGust.gustProfile.Running) CosineGust();
-
-  vTotalWindNED = vWindNED + vGustNED + vCosineGust + vTurbulenceNED;
+  if (FDMExec->GetTrimStatus()) {
+    // Skip turbulence and cosine gust while trimming.
+    vTotalWindNED = vWindNED + vGustNED;
+  } else {
+    if (in.totalDeltaT > 0.0) Turbulence(in.DistanceAGL);
+    if (oneMinusCosineGust.gustProfile.Running) CosineGust();
+    vTotalWindNED = vWindNED + vGustNED + vCosineGust + vTurbulenceNED;
+  }
 
   Debug(2);
   return false;
