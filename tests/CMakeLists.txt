@@ -23,6 +23,7 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestTurbulenceTustin
                  TestTurbulenceWindAxes
                  TestScriptOutput
+                 TestScriptCheck
                  CheckSimTimeReset
                  TestHoldDown
                  CheckTrim
@@ -69,3 +70,8 @@ foreach(test ${PYTHON_TESTS})
   add_test(NAME ${test}
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/${test}.py)
 endforeach()
+
+# This test runs the JSBSim executable, whose location depends on the generator.
+add_test(NAME TestPathOverrides
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/TestPathOverrides.py
+    $<TARGET_FILE:JSBSim>)

@@ -28,8 +28,20 @@
             <xs:attribute name="initialize" type="xs:token" use="required"/>
           </xs:complexType>
         </xs:element>
+        <xs:element name="output" minOccurs="0" maxOccurs="unbounded" type="output"/>
         <xs:element ref="run"/>
         <xs:element name="output" minOccurs="0" maxOccurs="unbounded" type="output"/>
+        <xs:element name="tolerances" minOccurs="0">
+          <xs:annotation><xs:documentation>
+            Names the file that supplies tolerances to the "check" elements
+            that do not carry their own. The path is taken from the JSBSim root
+            directory. Without this element, tolerances.xml in the root
+            directory is used when it exists.
+          </xs:documentation></xs:annotation>
+          <xs:complexType>
+            <xs:attribute name="src" type="xs:token" use="required"/>
+          </xs:complexType>
+        </xs:element>
       </xs:sequence>
       <xs:attribute name="name" type="xs:token" use="required"/>
     </xs:complexType>
@@ -47,21 +59,23 @@
     <xs:complexType>
       <xs:sequence>
         <xs:element name="description" minOccurs="0" type="xs:string"/>
-        <xs:element name="property" minOccurs="0" maxOccurs="unbounded">
-          <xs:annotation><xs:documentation>
-            A property element placed within the run element (in a sort of
-            "global" script space) allows variables to be created for scripting.
-            The property can be given an initial value, as well.
-          </xs:documentation></xs:annotation>
-          <xs:complexType>
-            <xs:simpleContent>
-              <xs:extension base="property-with-value">
-                <xs:attribute name="persistent" type="xs:boolean"/>
-              </xs:extension>
-            </xs:simpleContent>
-          </xs:complexType>
-        </xs:element>
-        <xs:element ref="event" minOccurs="0" maxOccurs="unbounded"/>
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+          <xs:element name="property">
+            <xs:annotation><xs:documentation>
+              A property element placed within the run element (in a sort of
+              "global" script space) allows variables to be created for scripting.
+              The property can be given an initial value, as well.
+            </xs:documentation></xs:annotation>
+            <xs:complexType>
+              <xs:simpleContent>
+                <xs:extension base="property-with-value">
+                  <xs:attribute name="persistent" type="xs:boolean"/>
+                </xs:extension>
+              </xs:simpleContent>
+            </xs:complexType>
+          </xs:element>
+          <xs:element ref="event"/>
+        </xs:choice>
       </xs:sequence>
       <xs:attribute name="start" type="positive-number" use="optional">
         <xs:annotation><xs:documentation>
@@ -96,6 +110,34 @@
           <xs:element ref="condition" minOccurs="0"/>
           <xs:element ref="set" maxOccurs="unbounded" minOccurs="0"/>
           <xs:element ref="notify"/>
+          <xs:element name="check" minOccurs="0" maxOccurs="unbounded">
+            <xs:annotation><xs:documentation>
+              Compares a property with an expected value when the event fires.
+              The checks are evaluated once per firing, after the set actions,
+              whether or not the event has a notify element. A check passes when
+              the difference is within "tol_abs", or within "tol_rel" times the
+              expected value. A check with neither takes its tolerances from the
+              tolerances file, or a tight default. The outcome is printed when
+              the event fires, counted in the properties
+              simulation/script/checks-passed and checks-failed, and reported in
+              the exit code of the JSBSim executable. The checks of an event
+              that never fires are counted in checks-not-run and fail the run.
+            </xs:documentation></xs:annotation>
+            <xs:complexType>
+              <xs:attribute name="property" type="xs:token" use="required"/>
+              <xs:attribute name="value" type="xs:double" use="required"/>
+              <xs:attribute name="tol_abs" type="xs:double" use="optional"/>
+              <xs:attribute name="tol_rel" type="xs:double" use="optional"/>
+              <xs:attribute name="caption" type="xs:string" use="optional"/>
+              <xs:attribute name="message" type="xs:string" use="optional"/>
+              <xs:attribute name="ref" type="xs:token" use="optional">
+                <xs:annotation><xs:documentation>
+                  Identifies the check to external tools, such as the source of
+                  the expected value. JSBSim does not read it.
+                </xs:documentation></xs:annotation>
+              </xs:attribute>
+            </xs:complexType>
+          </xs:element>
           <xs:element name="delay" type="positive-number" minOccurs="0">
             <xs:annotation><xs:documentation>
               The delay element represents the number of seconds to delay in
@@ -163,7 +205,7 @@
     <xs:complexType>
       <xs:sequence minOccurs="0" maxOccurs="unbounded">
         <xs:element name="description" minOccurs="0" type="xs:string"/>
-        <xs:element name="property" type="property-with-caption"/>
+        <xs:element name="property" minOccurs="0" type="property-with-caption"/>
       </xs:sequence>
       <xs:attribute name="format" use="optional">
         <xs:simpleType>

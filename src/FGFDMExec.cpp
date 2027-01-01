@@ -90,6 +90,7 @@ FGFDMExec::FGFDMExec(FGPropertyManager* root, std::shared_ptr<unsigned int> fdmc
 
   modelLoaded = false;
   IsChild = false;
+  AddModelToPath = true;
   holding = false;
   Terminate = false;
   HoldDown = false;
@@ -738,6 +739,9 @@ vector <string> FGFDMExec::EnumerateFDMs(void)
 bool FGFDMExec::LoadScript(const SGPath& script, double deltaT,
                            const SGPath& initfile)
 {
+  // Release the current script before constructing the new one so that the
+  // properties it owns are untied before the new script ties them.
+  Script.reset();
   Script = std::make_shared<FGScript>(this);
   return Script->LoadScript(GetFullPath(script), deltaT, initfile);
 }
@@ -848,6 +852,8 @@ bool FGFDMExec::LoadModel(const string& model, bool addModelToPath)
 {
   SGPath aircraftCfgFileName;
   bool result = false; // initialize result to false, indicating input file not yet read
+
+  if (!AddModelToPath) addModelToPath = false;
 
   modelName = model; // Set the class modelName attribute
 
