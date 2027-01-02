@@ -43,6 +43,8 @@ HISTORY
 INCLUDES
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%*/
 
+#include <limits>
+
 #include "FGRotor.h"
 #include "models/FGMassBalance.h"
 #include "models/FGPropulsion.h" // to get the GearRatio from a linked rotor
@@ -238,7 +240,7 @@ void FGRotor::InitDynamics(void)
 {
   RPM = Omega = 0.0;
   beta_orient = 0.0;
-  a0 = a_1 = b_1 = a_dw = 0.0;
+  a0 = a_1 = b_1 = 0.0;
   a1s = b1s = 0.0;
   H_drag = J_side = Torque = C_T = 0.0;
   lambda = -0.001; mu = 0.0; nu = 0.001; v_induced = 0.0;
@@ -433,8 +435,13 @@ void FGRotor::calc_flow_and_thrust( double theta_0, double Uw, double Ww,
                                     double flow_scale)
 {
 
-  double ct_over_sigma = 0.0;
-  double c0, ct_l, ct_t0, ct_t1;
+  // Doublings that take a step from the smallest double to overflow: a cap
+  // that keeps the search below finite if NaN compares true (fast math).
+  const int max_doublings = std::numeric_limits<double>::max_exponent
+                          - std::numeric_limits<double>::min_exponent
+                          + std::numeric_limits<double>::digits;
+
+  double ct_t0, ct_t1;
   double mu2;
 
   mu = Uw/(Omega*Radius); // /SH79/ eqn(24)
@@ -444,24 +451,61 @@ void FGRotor::calc_flow_and_thrust( double theta_0, double Uw, double Ww,
   ct_t0 = (1.0/3.0*B[3] + 1.0/2.0 * TipLossB*mu2 - 4.0/(9.0*M_PI) * mu*mu2 ) * theta_0;
   ct_t1 = (1.0/4.0*B[4] + 1.0/4.0 * B[2]*mu2) * BladeTwist;
 
-  ct_l  = (1.0/2.0*B[2] + 1.0/4.0 * mu2) * lambda; // first time
+  // inflow ratio of the hub velocity alone, positive up through the disc
+  const double lambda_w = Ww/(Omega*Radius);
 
-  c0 = (LiftCurveSlope/2.0)*(ct_l + ct_t0 + ct_t1) * Solidity;
-  c0 = c0 / ( 2.0 * sqrt( sqr(mu) + sqr(lambda) ) + 1e-15);
+  auto ct_over_sigma_at = [&](double lambda_try) { // /SH79/ eqn(27)
+    return (LiftCurveSlope/2.0)*((1.0/2.0*B[2] + 1.0/4.0 * mu2) * lambda_try
+                                 + ct_t0 + ct_t1);
+  };
+
+  // the inflow that momentum theory gives for the thrust at a given inflow
+  auto c0 = [&](double nu_try) {
+    double lambda_try = lambda_w - nu_try; // /SH79/ eqn(25)
+    double ct = ct_over_sigma_at(lambda_try) * Solidity;
+    return flow_scale * ct / ( 2.0 * sqrt( mu2 + sqr(lambda_try) ) + 1e-15);
+  };
 
   // replacement for /SH79/ eqn(26).
-  // ref: dnu/dt = 1/tau ( Ct / (2*sqrt(mu^2+lambda^2))  -  nu )
-  // taking mu and lambda constant, this integrates to
+  // ref: dnu/dt = 1/tau ( flow_scale * Ct / (2*sqrt(mu^2+lambda^2))  -  nu )
+  // taking c0 constant over the step, this integrates to
+  //   nu_new = (nu - c0) * exp(-dt/tau) + c0
+  // with c0 taken at nu_new. Taken at the old nu, c0 grows without bound as mu
+  // and lambda approach zero near zero thrust, and nu flips sign every step.
 
-  nu  = flow_scale * ((nu - c0) * exp(-dt/InflowLag) + c0);
+  const double decay = exp(-dt/InflowLag);
+  auto residual = [&](double nu_new) {
+    double c = c0(nu_new);
+    return nu_new - ((nu - c) * decay + c);
+  };
+
+  // Bracket nu_new between nu and the explicit step, then bisect. A step across
+  // the pole of c0 (lambda = 0) is cut there if the root lies before it, so the
+  // inflow does not leap past its steady value onto the other branch; where c0
+  // grows toward the pole the root lies past the step, which is then doubled.
+  const double step = -residual(nu);
+  double lo = nu;
+  double hi = nu + step;
+  if (step != 0.0) {
+    if ((lambda_w - nu) * (lambda_w - hi) < 0.0 && residual(lambda_w) * step > 0.0)
+      hi = lambda_w;
+    for (int i = 0; i < max_doublings && residual(hi) * step <= 0.0; i++) {
+      lo = hi;
+      hi = nu + 2.0 * (hi - nu);
+    }
+    for (int i = 0; i < std::numeric_limits<double>::digits; i++) {
+      double mid = 0.5 * (lo + hi);
+      if (residual(mid) * step > 0.0) hi = mid;
+      else lo = mid;
+    }
+    nu = 0.5 * (lo + hi);
+  }
 
   // now from nu to lambda, C_T, and Thrust
 
-  lambda = Ww/(Omega*Radius) - nu; // /SH79/ eqn(25)
+  lambda = lambda_w - nu; // /SH79/ eqn(25)
 
-  ct_l  = (1.0/2.0*B[2] + 1.0/4.0 * mu2) * lambda;
-
-  ct_over_sigma = (LiftCurveSlope/2.0)*(ct_l + ct_t0 + ct_t1); // /SH79/ eqn(27)
+  const double ct_over_sigma = ct_over_sigma_at(lambda);
 
   Thrust = BladeNum*BladeChord*Radius*rho*sqr(Omega*Radius) * ct_over_sigma;
 
@@ -511,13 +555,6 @@ void FGRotor::calc_flapping_angles(double theta_0, const FGColumnVector3 &pqr_fu
                                - 16.0 * pqr_fus_w(eP)/(lock_gamma*Omega)
                              );
 
-  // used in  force calc
-  a_dw = 1.0/(1.0 - mu2_2) * (
-                                 (2.0*lambda + (8.0/3.0)*t075)*mu
-                               - 24.0 * pqr_fus_w(eQ)/(lock_gamma*Omega)
-                                 * ( 1.0 - ( 0.29 * t075 / (C_T/Solidity) ) )
-                             );
-
   return;
 }
 
@@ -525,12 +562,22 @@ void FGRotor::calc_flapping_angles(double theta_0, const FGColumnVector3 &pqr_fu
 
 // /SH79/ eqn(38,39)
 
-void FGRotor::calc_drag_and_side_forces(double theta_0)
+void FGRotor::calc_drag_and_side_forces(double theta_0, const FGColumnVector3 &pqr_fus_w)
 {
   double cy_over_sigma;
   double t075 = theta_0 + 0.75 * BladeTwist;
+  double lock_gamma = LockNumberByRho * rho;
+  double force_scale = BladeNum * BladeChord * Radius * rho * sqr(Omega*Radius);
 
-  H_drag = Thrust * a_dw;
+  // The thrust times the tilt of its vector,
+  //   ((2*lambda + 8/3*t075)*mu - 24*q/(gamma*Omega) * (1 - 0.29*t075/(C_T/Solidity)))
+  //   / (1 - mu^2/2)
+  // with the thrust multiplied in, since C_T is zero at zero thrust.
+  H_drag = 1.0/(1.0 - sqr(mu)/2.0) * (
+                                 Thrust * (2.0*lambda + (8.0/3.0)*t075)*mu
+                               - 24.0 * pqr_fus_w(eQ)/(lock_gamma*Omega)
+                                 * ( Thrust - 0.29 * t075 * force_scale )
+                             );
 
   cy_over_sigma = (
                       0.75*b_1*lambda - 1.5*a0*mu*lambda + 0.25*a_1*b_1*mu
@@ -539,7 +586,7 @@ void FGRotor::calc_drag_and_side_forces(double theta_0)
                   );
   cy_over_sigma *= LiftCurveSlope/2.0;
 
-  J_side = BladeNum * BladeChord * Radius * rho * sqr(Omega*Radius) * cy_over_sigma;
+  J_side = force_scale * cy_over_sigma;
 
   return;
 }
@@ -677,7 +724,7 @@ void FGRotor::CalcRotorState(void)
 
   calc_flapping_angles(theta_col, avFus_ca);
 
-  calc_drag_and_side_forces(theta_col);
+  calc_drag_and_side_forces(theta_col, avFus_ca);
 
   calc_torque(theta_col);
 
