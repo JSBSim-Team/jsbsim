@@ -207,6 +207,8 @@ public:
   double GetTotalIspVariation(void) const {return TotalIspVariation;}
 
 private:
+  void ResetBurnState(void);
+
   /** Returns the vacuum thrust.
       @return The vacuum thrust in lbs. */
   double GetVacThrust(void) const {return VacThrust;}
