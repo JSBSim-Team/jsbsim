@@ -144,6 +144,7 @@ void FGThruster::ResetToIC(void)
 {
   ReverserAngle = 0.0;
   Thrust = 0.0;
+  vFn.InitMatrix();
   SetActingLocation(vXYZn);
 }
 

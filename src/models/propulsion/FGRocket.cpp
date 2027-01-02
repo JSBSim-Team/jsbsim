@@ -59,21 +59,15 @@ FGRocket::FGRocket(FGFDMExec* exec, Element *el, int engine_number, struct Input
   Type = etRocket;
   Element* thrust_table_element = nullptr;
   ThrustTable = nullptr;
-  BurnTime = 0.0;
+  ResetBurnState();
   previousFuelNeedPerTank = 0.0;
   previousOxiNeedPerTank = 0.0;
-  PropellantFlowRate = 0.0;
-  TotalPropellantExpended = 0.0;
   FuelFlowRate = FuelExpended = 0.0;
-  OxidizerFlowRate = OxidizerExpended = 0.0;
   SLOxiFlowMax = SLFuelFlowMax = PropFlowMax = 0.0;
   MxR = 0.0;
   BuildupTime = 0.0;
-  It = ItVac = 0.0;
   ThrustVariation = 0.0;
   TotalIspVariation = 0.0;
-  VacThrust = 0.0;
-  Flameout = false;
 
   // Defaults
    MinThrottle = 0.0;
@@ -149,6 +143,25 @@ FGRocket::~FGRocket(void)
 {
   delete ThrustTable;
   Debug(1);
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+void FGRocket::ResetToIC(void)
+{
+  FGEngine::ResetToIC();
+  ResetBurnState();
+}
+
+void FGRocket::ResetBurnState(void)
+{
+  BurnTime = 0.0;
+  It = ItVac = 0.0;
+  VacThrust = 0.0;
+  TotalPropellantExpended = 0.0;
+  PropellantFlowRate = 0.0;
+  OxidizerFlowRate = OxidizerExpended = 0.0;
+  Flameout = false;
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
